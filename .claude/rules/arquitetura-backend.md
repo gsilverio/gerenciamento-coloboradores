@@ -1,0 +1,227 @@
+---
+paths:
+  - "GestaoColaboradores.Api/**/*"
+  - "tests/GestaoColaboradores.Api.IntegrationTests/**/*"
+  - ".codex/arquitetura-backend.md"
+---
+
+<!-- Gerado de .codex/arquitetura-backend.md. Nao editar este espelho; executar .claude/scripts/sync-architecture.ps1. -->
+
+# Regras de arquitetura do backend — Gestão de Colaboradores
+
+Vertical Slices + DDD para .NET 10 com Minimal APIs, ProblemDetails, Serilog, documentação pt-BR, OpenAPI/Swagger, sem MediatR, `Result<T>` em `Common`, construtores primários, migrations via EF CLI e build Release sem warnings.
+
+Base: `EasyDFe/.cursor/rules/dotnet-vsa-ddd.mdc` (também usada no SmartContracts). Foram removidas as estruturas específicas do EasyDFe que não se aplicam aqui: pacotes NuGet internos (`EasyDFe.Shared`, `EasyDFe.Sefaz`) e seus scripts de versão, worker `Integrador`, Hangfire, Elasticsearch, pipelines de grande volume, cabeçalhos de tenant/CNPJ, exceções fiscais (CFOP, detalhe NFe) e stack Grafana/OTLP obrigatória. Caminhos e regras de negócio do EasyDFe não são dependências deste projeto.
+
+## 1. Escopo e baseline
+
+- Aplicar estas regras ao planejar, implementar e revisar o backend. A organização do frontend está em `arquitetura-frontend.mdc`.
+- Baseline técnico: .NET 10, C#, ASP.NET Core Minimal APIs, EF Core com PostgreSQL (`Npgsql.EntityFrameworkCore.PostgreSQL`), OpenAPI/Swagger UI, Serilog e FluentValidation (opcional).
+- Fixar versões do SDK (`global.json`), pacotes e ferramenta `dotnet-ef` (`dotnet-tools.json`). Não usar versões flutuantes nem atualizar major automaticamente.
+- Autenticação/autorização: provedor **a definir** (pós-MVP). Não instalar nem configurar um provedor como se já estivesse aprovado. Quando a etapa começar, as regras da seção 10 passam a ser exigíveis.
+- Uma regra arquitetural define **como** implementar; não aprova campos obrigatórios, regras trabalhistas ou funcionalidades. Confirmar decisões funcionais com o responsável.
+- Não gerar projetos, migrations ou infraestrutura apenas para preencher a árvore abaixo.
+
+## 2. Estrutura do projeto
+
+- **Um único projeto** executável: `GestaoColaboradores.Api/`, com `Common/`, `Domain/`, `Features/`, `Infrastructure/` e `Program.cs` na raiz.
+- Projeto de testes em `tests/GestaoColaboradores.Api.IntegrationTests/`.
+- **Proibido** criar class libraries (`Domain`, `Application`, `Infrastructure`, `Shared`, `Contracts`) a não ser que seja explicitamente solicitado.
+
+```text
+GestaoColaboradores.Api/
+  Common/
+    Results/          # Result<T>, Unit
+    Pagination/       # Page<T>, PaginationRequest
+  Domain/             # entidades, value objects, enums — sem EF, HTTP ou DI
+    Employees/
+    Departments/
+    Positions/
+  Features/
+    Employees/
+      CreateEmployee/
+        CreateEmployeeCommandHandler.cs
+        CreateEmployeeEndpoints.cs
+      ListEmployees/
+        ListEmployeesQueryHandler.cs
+        ListEmployeesEndpoints.cs
+      EmployeesEndpointRegistration.cs
+  Infrastructure/
+    DependencyInjection/
+    Endpoints/EndpointRouteBuilderExtensions.cs
+    Http/              # tradução Result -> IResult, ProblemDetails
+    OpenApi/           # filtros/transformers (enums como dropdown)
+    Persistence/
+      AppDbContext.cs
+      Configurations/
+      PostgresEnums.cs
+    Migrations/
+    Observability/
+  Program.cs
+tests/GestaoColaboradores.Api.IntegrationTests/
+```
+
+A árvore é ilustrativa; os domínios reais acompanham os casos de uso aprovados.
+
+- Dependências permitidas: `Features -> Domain, Common, Infrastructure`; `Infrastructure -> Domain, Common`; `Domain -> Common`; `Common` não depende das outras pastas.
+- Namespaces coincidem com as pastas (`Features.Employees.CreateEmployee`). Tipos e membros C# em inglês; documentação, mensagens e textos para pessoas em pt-BR.
+- Reutilização concreta dentro de um domínio pode ficar em `Features/{Domain}/Shared/`. Não chamar o handler HTTP de outro slice para compartilhar regra.
+
+## 3. Proibição de abstrações desnecessárias
+
+- **MediatR e similares são proibidos** — handlers são serviços simples injetados diretamente nos endpoints.
+- **Repositórios proibidos** — usar `AppDbContext` diretamente nos handlers (`dbContext.Set<T>()`, `SaveChangesAsync()`). Sem repository genérico, `IAppDbContext` ou Unit of Work.
+- **Sem `ApiController`** — apenas Minimal APIs (`MapGet`, `MapPost`, …); sem `AddControllers`/`MapControllers`.
+- Interfaces só para fronteiras reais (armazenamento de arquivos, usuário atual, relógio). Não criar uma interface por classe.
+- Sem workers, Hangfire, RabbitMQ, Redis, Elasticsearch, outbox ou cache distribuído como baseline. Necessidade concreta exige decisão documentada.
+
+## 4. Organização de Features (Vertical Slices)
+
+- Cada caso de uso fica em `Features/{Domain}/{UseCase}/`.
+- Handler: `{UseCase}CommandHandler.cs` ou `{UseCase}QueryHandler.cs`.
+- DTOs de request/response como **records inline** no arquivo do handler (se crescerem muito, em arquivo do próprio slice).
+- Endpoint em `{UseCase}Endpoints.cs`, na mesma pasta do handler.
+
+## 5. Registro de endpoints
+
+- **Obrigatório:** todo slice HTTP expõe `Map{UseCase}Endpoints(this RouteGroupBuilder v1)` em `{UseCase}Endpoints.cs`, na mesma pasta do handler.
+- **Proibido:** definir rotas de um slice em pasta irmã, pasta pai ou agregador com corpo de rotas.
+- **Permitido:** `{Domain}EndpointRegistration.cs` em `Features/{Domain}/` **apenas com delegação** (`v1.MapCreateEmployeeEndpoints(); …`) — sem `MapGet`/`MapPost` no arquivo.
+- **Permitido:** `Infrastructure/Endpoints/EndpointRouteBuilderExtensions.cs` como índice único (`MapAllEndpoints`) chamando os registros de domínio. `Program.cs` chama esse índice.
+- Convenção de nome: sempre `*Endpoints.cs` (plural); método `Map{UseCase}Endpoints`.
+- Ordem de registro: rotas literais antes de rotas com parâmetros (`/employees/export` antes de `/employees/{id:guid}`).
+- Base das rotas: `/api/v1`. Constraints nos parâmetros (`{id:guid}`), nomes de rota únicos e tags por domínio.
+- O endpoint faz binding, chama o handler e traduz o resultado. Não consulta o banco nem aplica regra de negócio.
+- Exceções fora do padrão slice (em `Infrastructure/` ou `Program.cs`): health checks, Swagger/OpenAPI.
+
+## 6. Estilo C#
+
+- Nullable habilitado, implicit usings, namespaces file-scoped, records para contratos, tipos `sealed` quando não houver extensão prevista.
+- Preferir **construtor primário** em handlers, serviços, middlewares e filtros cuja inicialização só captura dependências. Usar construtor clássico quando houver validação/transformação dos parâmetros ou múltiplos construtores.
+- **Domínio** segue a seção 8 (construtor privado/protegido + factory); construtor primário em geral não se aplica.
+- Registrar handlers, validadores, `AppDbContext` e serviços que o usam como **scoped**. Singleton só para serviços thread-safe sem dependências scoped.
+- Options tipadas com `AddOptions<T>().Bind().Validate().ValidateOnStart()`; `TimeProvider` injetado para relógio substituível.
+- Propagar `CancellationToken`. Proibido `.Result`, `.Wait()`, `async void`, `Task.Run` para simular I/O e operações paralelas no mesmo `DbContext`.
+- Proibido service locator e `BuildServiceProvider` durante o registro.
+
+## 7. Handlers
+
+- Parâmetros do construtor: `AppDbContext`, `ILogger<T>`, validadores FluentValidation (opcionais) e serviços realmente usados.
+- Método `HandleAsync(request, CancellationToken)` retorna `Task<Result<TResponse>>`; sem payload, `Result<Unit>`.
+- Validação explícita no início do handler (`await validator.ValidateAsync(command, ct)`). Se falhar, retorna `Result<T>.Failure` — sem exceção.
+- Logs estruturados com templates: `logger.LogInformation("Colaborador {EmployeeId} criado", id)` — nunca interpolação.
+
+## 8. Domain Classes (entidades e value objects)
+
+- Construtores **privados ou protected**.
+- Instâncias criadas por **factories estáticas** (`Create`) que retornam `Result<T>`.
+- Alterações por métodos com intenção (`Transfer`, `Terminate`, `UpdateContact`); sem setters públicos que contornem invariantes.
+- **Não lançar exceções** para falhas de validação de negócio — usar `Result<T>.Failure`. Exceções apenas para casos verdadeiramente excepcionais (ex.: `ArgumentNullException` indicando bug).
+- Agregados referenciam outros agregados por identidade. Coordenação entre agregados fica no handler.
+
+## 9. Result<T>
+
+- Tipo único em `Common/Results/`. **Proibido** duplicar por domínio ou slice.
+- `Result<T>` possui `bool IsSuccess`, `T Value` (acesso apenas em sucesso), `string ErrorMessage` e `int ErrorStatusCode` (em falha) e `Match`. Sucesso e erro simultâneos são impossíveis.
+- Endpoints convertem `Result` em `IResult` por extensão central (`ToHttpResult()` em `Infrastructure/Http/`):
+  - Sucesso → `Results.Ok(valor)` (ou `Created` com `Location` em criação, `NoContent` quando aplicável).
+  - Falha → `Results.Problem(detail: result.ErrorMessage, statusCode: result.ErrorStatusCode)`.
+- ProblemDetails inclui `traceId`. Nunca retornar stack trace, SQL ou mensagem interna do provedor.
+
+## 10. Contratos HTTP, enums e paginação
+
+- Não retornar entidades EF, navegações ou `IQueryable`. Projetar para DTOs com mapeamento explícito, sem biblioteca de mapeamento.
+- JSON em camelCase. Datas de calendário `YYYY-MM-DD` (`DateOnly`); instantes com offset na entrada e persistidos em UTC.
+- DTOs de **resposta** não expõem `enum` CLR: usar `string` com o nome do membro C# (`enum.ToString()`, PascalCase: `Active`, `OnLeave`).
+- **Entrada (query, path, header):** parâmetros que representam enums de domínio usam o tipo **`enum` CLR** para binding pelo nome do membro. **Proibido** `string` + `Enum.TryParse` em parâmetros de endpoint.
+- **Corpo JSON (request):** propriedades enum com `[property: JsonConverter(typeof(JsonStringEnumConverter))]`. **Proibido** `JsonStringEnumConverter` global em `ConfigureHttpJsonOptions`.
+- **OpenAPI/Swagger:** todo enum de entrada aparece como `type: string` + `enum: ["MemberName", …]` (dropdown na UI), via filtro/transformer em `Infrastructure/OpenApi/` aplicado só a tipos `enum` CLR. Proibido documentar enum como `string` livre.
+- Testes de integração que deserializam DTOs assertam `string`, não enum CLR.
+- **Paginação:** toda listagem retorna `Page<T>` de `Common/Pagination/` — **proibido** declarar records de listagem por slice com `Items`/`Page`/`TotalCount` repetidos (divergência observada no EasyDFe: `Total` vs `TotalCount`, `int` vs `long`). Só o envelope é compartilhado; DTO do item, filtros e ordenação ficam no slice.
+  - `Page<T>(IReadOnlyList<T> Items, int PageNumber, int PageSize, int TotalCount)` (`PageNumber` serializado como `page`, pois C# não permite membro com o nome do tipo) com `TotalPages`, `HasPreviousPage` e `HasNextPage` **calculados**. JSON: `items`, `page`, `pageSize`, `totalCount`, `totalPages`, `hasPreviousPage`, `hasNextPage`.
+  - `PaginationRequest(Page = 1, PageSize = 20)` concentra default, máximo (`MaxPageSize = 100`) e normalização; endpoints recebem com `[AsParameters]` e não repetem esses limites.
+  - Paginação por offset (`Skip`/`Take`) via extensão `ToPageAsync(request, ct)` em `Infrastructure/Persistence/`. Ordenação explícita no slice, sempre com desempate por `Id` (UUID v7).
+- Endpoints com `.WithSummary("...")` e `.WithDescription("...")` em pt-BR; Swagger com título e descrição em português.
+- Autorização (quando houver autenticação): verificada no servidor, por ação, resolvida na infraestrutura; domínio não depende de `HttpContext` nem de claims. CORS com origens explícitas.
+
+## 11. Enums e PostgreSQL
+
+- **Todo `enum` de domínio persistido é mapeado como tipo `ENUM` nativo do PostgreSQL** — proibido `HasConversion<int>()`, conversão para string ou colunas `integer`/`text`.
+- Registro centralizado em `Infrastructure/Persistence/PostgresEnums.cs`, usado no modelo e no provedor (`MapEnum<T>` em `UseNpgsql`).
+- Nome do tipo e labels em **snake_case** (`employment_status`, `on_leave`).
+- Novos valores exigem migration via EF CLI (`ALTER TYPE ... ADD VALUE`). Renomear/remover labels exige estratégia explícita de dados.
+
+## 12. EF Core e migrations
+
+- `AppDbContext` em `Infrastructure/Persistence/`; mapeamentos em `IEntityTypeConfiguration<T>` em `Configurations/`, aplicados pelo assembly. Sem atributos de EF nas entidades do domínio.
+- **Tabelas** em **snake_case** via `ToTable(...)` (`employees`, `employee_contracts`).
+- **Colunas** em **PascalCase**, alinhadas às propriedades C# (`HasColumnName` só em exceção documentada). Não misturar snake_case nas colunas.
+- SQL textual cita identificadores (`"DepartmentId"`) e é sempre parametrizado.
+- `decimal` com precisão explícita para valores monetários (salário). Configurar nullability, tamanho de strings, FKs, índices únicos (ex.: CPF) e comportamento de exclusão explicitamente; sem cascade delete que apague histórico.
+- Leituras com `AsNoTracking`, projeção, filtros e paginação antes de materializar. Sem lazy loading e sem N+1.
+- Edições concorrentes usam token de concorrência e versão esperada pelo cliente; `DbUpdateConcurrencyException` vira 409.
+- **Toda migration é criada via EF CLI:**
+
+```bash
+dotnet ef migrations add <NomeMigration> --project GestaoColaboradores.Api --context AppDbContext --output-dir Infrastructure/Migrations
+```
+
+- **Aplicação automática em runtime** — `ApplyMigrationsAsync()` em `Program.cs` executa `Database.MigrateAsync()` na subida da API; falha de migration impede a inicialização. Não usar `EnsureCreated`.
+- Sem seed automático de dados de negócio; fixtures de teste só em bancos descartáveis.
+
+## 13. Identificadores (UUID v7)
+
+- **Toda geração de `Guid` usa `Guid.CreateVersion7()`** — nunca `Guid.NewGuid()`. Inclusive em testes (ou `Guid.Empty` quando determinístico).
+- IDs externos (ex.: `sub` do provedor de identidade) são persistidos como vieram.
+- Coluna `uuid` no PostgreSQL.
+
+## 14. Dados pessoais, histórico e auditoria
+
+- O sistema trata dados pessoais (CPF, endereço, contato, salário). **Nunca** logar esses valores, documentos anexos, tokens ou connection strings; logar apenas IDs.
+- Alterações relevantes de colaborador (admissão, mudança de cargo/salário/lotação, desligamento) preservam histórico (valor anterior, novo, instante, autor quando houver identidade) na **mesma transação** da alteração.
+- Exclusão física de colaborador não é exposta por padrão; preferir desligamento/inativação.
+- Arquivos (quando houver) ficam atrás de uma fronteira de armazenamento; o banco guarda metadados.
+- Segredos fora do Git: `appsettings.Development.json` local/ignorado ou variáveis de ambiente.
+
+## 15. Documentação e logging
+
+- **Código:** membros públicos documentados com XML comments em **pt-BR**, explicando invariantes — sem comentários que repetem o nome.
+- **README.md** mantido atualizado após mudanças estruturais, apenas com visão geral concisa. Documentação aprofundada nos comentários do código e em `docs/`.
+- Serilog como provedor de `ILogger<T>`: console em Development (texto), JSON compacto fora dele. Templates estruturados sempre.
+- Distinguir rejeição esperada (Warning) de falha técnica (Error, exceção registrada uma vez no handler global).
+- Health checks `/health/live` e `/health/ready` (readiness verifica o banco).
+- Stack externa de observabilidade (OTLP/Grafana) não é obrigatória para iniciar a API; incluir só com necessidade real.
+
+## 16. Testes
+
+- **Apenas testes de integração** — testes unitários são proibidos.
+- xUnit + `WebApplicationFactory` + **Testcontainers** (PostgreSQL real, migrations da aplicação); cada teste simula a chamada HTTP completa e asserta dados persistidos, não só o status.
+- **xUnit1030:** proibido `.ConfigureAwait(false)` em métodos `[Fact]`/`[Theory]`.
+- Relógio controlado (`TimeProvider` fake) e dados isolados; sem sleeps arbitrários.
+
+## 17. Qualidade de compilação (Release zero-warning)
+
+- `dotnet build GestaoColaboradores.Api -c Release` deve terminar com **0 avisos CS**. Não introduzir `#pragma warning disable` salvo exceção documentada.
+- **CS8602:** não encadear propriedades após um único `?.` quando intermediários também são anuláveis (`a?.B?.C`, não `a?.B.C`).
+- **CS9113:** todo parâmetro do construtor primário deve ser usado ou removido — não injetar dependências "por precaução".
+- **CS8604:** validar/coalescer coleções antes de passar a APIs não anuláveis.
+- **CS8620:** alinhar nullability em expressões de propriedades complexas do EF (`OwnsOne`, `ComplexProperty`).
+- **CS0618:** substituir APIs obsoletas na hora, sem acumular.
+
+## 18. Encoding e arquivos de build
+
+- Preservar UTF-8 em `.md`, `.mdc`, `.cs`, `.csproj`, `.props` e `.targets`.
+- **Proibido** regravar `.csproj`/`.props`/`.targets` por parser XML do PowerShell (`[xml]` + `Save`, `Get-Content` sem `-Encoding UTF8`). Edições são localizadas; scripts usam `ReadAllText`/`WriteAllText` UTF-8 sem BOM e regex na primeira ocorrência.
+- `Directory.Build.props`, se existir, contém apenas configurações comuns pequenas, sem comentários extensos ou caracteres não-ASCII.
+
+## 19. Checklist de um slice
+
+1. Pasta própria em `Features/{Domain}/{UseCase}/` com handler + `*Endpoints.cs` e registro delegado.
+2. Regra de negócio no domínio (factory/método) com `Result<T>`; validação de entrada no handler.
+3. `AppDbContext` direto, consulta com projeção/paginação, tabela snake_case, colunas PascalCase, enums como `ENUM` PG.
+4. Contrato com enums PascalCase, OpenAPI com dropdown, `WithSummary`/`WithDescription` pt-BR.
+5. Histórico na mesma transação quando a alteração for relevante; nenhum dado pessoal em log.
+6. Teste de integração com Testcontainers assertando dados.
+7. Build Release sem warnings; README/documentação atualizados.
+
+Mudanças nestas regras devem ser justificadas junto da alteração correspondente. Se uma tarefa exigir exceção, registrar alcance e razão; não criar arquitetura paralela silenciosamente.

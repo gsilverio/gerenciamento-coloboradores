@@ -1,0 +1,28 @@
+# gestaocolaboradores-webapp
+
+Frontend do Gestão de Colaboradores: React 19, TypeScript estrito, Vite e Tailwind CSS 4. Regras em [`.codex/arquitetura-frontend.mdc`](../.codex/arquitetura-frontend.mdc).
+
+## Requisitos
+
+- Node 24.15+ (ver `.nvmrc`).
+
+## Comandos
+
+```bash
+npm ci          # instalação reproduzível pelo lockfile
+npm run dev     # http://localhost:5173
+npm run build   # checagem de tipos + build de produção
+npm run lint    # oxlint (inclui rules-of-hooks)
+```
+
+## API
+
+Em desenvolvimento, `/api` é encaminhado pelo proxy do Vite para `http://localhost:5080` (perfil `http` da API). Para outra origem, defina `VITE_API_BASE_URL` (ver `.env.example`); nunca coloque segredos em variáveis `VITE_*`.
+
+## Estrutura
+
+- `src/features/{feature}/` — páginas, componentes, hooks, serviços e tipos de cada fluxo.
+- `src/components/` — componentes compartilhados (ex.: `AppLayout`).
+- `src/services/http.ts` — cliente Axios único com normalização de ProblemDetails, rede, timeout e cancelamento.
+- `src/types/` — contratos compartilhados (`Page<T>`, `ApiError`).
+- Tokens visuais em `@theme` (`src/index.css`); paleta atual é provisória.

@@ -1,0 +1,4 @@
+<Solution>
+  <Project Path="GestaoColaboradores.Api/GestaoColaboradores.Api.csproj" />
+  <Project Path="tests/GestaoColaboradores.Api.IntegrationTests/GestaoColaboradores.Api.IntegrationTests.csproj" />
+</Solution>

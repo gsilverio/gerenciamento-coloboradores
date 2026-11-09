@@ -1,0 +1,30 @@
+@import 'tailwindcss';
+
+/*
+ * Tokens semânticos provisórios: identidade visual ainda não aprovada.
+ * Ajustar aqui (não nos componentes) quando a paleta for definida — ver skill ui-ux-pro-max.
+ */
+@theme {
+  --font-sans: 'Inter', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+
+  --color-brand: #1e40af;
+  --color-brand-strong: #1e3a8a;
+  --color-canvas: #f8fafc;
+  --color-surface: #ffffff;
+  --color-ink: #0f172a;
+  --color-muted: #475569;
+  --color-line: #e2e8f0;
+  --color-soft: #eff6ff;
+  --color-danger: #b91c1c;
+  --color-focus: #2563eb;
+}
+
+@layer base {
+  html {
+    @apply bg-canvas text-ink antialiased;
+  }
+
+  :focus-visible {
+    @apply outline-2 outline-offset-2 outline-focus;
+  }
+}
