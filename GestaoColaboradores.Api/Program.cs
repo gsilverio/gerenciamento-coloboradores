@@ -16,7 +16,7 @@ try
     builder.Services.AddObservability(builder.Configuration, builder.Environment);
     builder.Services.AddHttpConventions(builder.Configuration);
     builder.Services.AddApiDocumentation();
-    builder.Services.AddPersistence(builder.Configuration);
+    builder.Services.AddPersistence(builder.Configuration, builder.Environment);
     builder.Services.AddApplication();
 
     var app = builder.Build();

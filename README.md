@@ -1,33 +1,35 @@
 # Gestão de Colaboradores
 
-Sistema de gestão de colaboradores.
+Gestão de colaboradores alocados em eventos (ex.: aplicação do ENEM): catálogo de funções, cadastro do evento e colaboradores por função e sala, com presença e observações.
 
 | Parte | Pasta | Stack |
 |---|---|---|
-| Backend | [`GestaoColaboradores.Api/`](GestaoColaboradores.Api/) | .NET 10, Minimal APIs, EF Core, PostgreSQL, Serilog, OpenAPI/Swagger UI |
-| Testes | [`tests/GestaoColaboradores.Api.IntegrationTests/`](tests/GestaoColaboradores.Api.IntegrationTests/) | xUnit, WebApplicationFactory, Testcontainers (PostgreSQL) |
-| Frontend | [`gestaocolaboradores-webapp/`](gestaocolaboradores-webapp/) | React 19, TypeScript, Vite, Tailwind 4 |
+| Backend | [`GestaoColaboradores.Api/`](GestaoColaboradores.Api/) | .NET 10, Minimal APIs, EF Core, SQLite (PostgreSQL quando escalar), Serilog, OpenAPI/Swagger UI |
+| Testes | [`tests/GestaoColaboradores.Api.IntegrationTests/`](tests/GestaoColaboradores.Api.IntegrationTests/) | xUnit, WebApplicationFactory, SQLite temporário |
+| Frontend | [`gestaocolaboradores-webapp/`](gestaocolaboradores-webapp/) | React 19, TypeScript, Vite, Tailwind 4, DataGrid Metronic |
 
 Regras de arquitetura: [backend](.codex/arquitetura-backend.md) e [frontend](.codex/arquitetura-frontend.mdc).
 
+## Fluxo atual
+
+1. **Funções** — catálogo global (nome único + descrição), reutilizado em todos os eventos; função em uso não é excluída.
+2. **Eventos** — lista e cadastro (nome, data, local).
+3. **Evento › Colaboradores** — nome, CPF (único no evento), função do catálogo, sala (texto livre, com sugestões das salas já usadas no evento), observação; presença marcada direto na grade.
+
+Sem autenticação nesta etapa.
+
 ## Executar localmente
 
-1. PostgreSQL: copie `.env.example` para `.env`, defina a senha e suba o banco.
+1. API (cria `GestaoColaboradores.Api/App_Data/gestao-colaboradores.db` e aplica as migrations na inicialização):
 
    ```bash
-   docker compose up -d
-   ```
-
-2. API: copie `GestaoColaboradores.Api/appsettings.Development.example.json` para `appsettings.Development.json` (ignorado pelo Git) e ajuste a senha. As migrations são aplicadas na inicialização.
-
-   ```bash
-   dotnet tool restore
-   dotnet run --project GestaoColaboradores.Api
+   dotnet run --project GestaoColaboradores.Api --launch-profile http
    ```
 
    Swagger UI: http://localhost:5080/swagger · Saúde: `/health/live`, `/health/ready`.
+   Opcional: copie `appsettings.Development.example.json` para `appsettings.Development.json` (ignorado pelo Git) para configurar CORS de acesso direto.
 
-3. Frontend: ver [README do webapp](gestaocolaboradores-webapp/README.md).
+2. Frontend: ver [README do webapp](gestaocolaboradores-webapp/README.md) (`npm ci` e `npm run dev`, proxy para a API).
 
 ## Verificação
 
@@ -36,10 +38,9 @@ dotnet build GestaoColaboradores.slnx -c Release
 dotnet test GestaoColaboradores.slnx
 ```
 
-Os testes de integração exigem Docker em execução.
-
 ## Migrations
 
 ```bash
+dotnet tool restore
 dotnet ef migrations add <NomeMigration> --project GestaoColaboradores.Api --context AppDbContext --output-dir Infrastructure/Migrations
 ```

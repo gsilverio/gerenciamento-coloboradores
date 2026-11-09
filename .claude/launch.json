@@ -2,10 +2,18 @@
   "version": "0.0.1",
   "configurations": [
     {
+      "name": "api",
+      "runtimeExecutable": "dotnet",
+      "runtimeArgs": ["run", "--project", "GestaoColaboradores.Api", "--launch-profile", "http"],
+      "port": 5080,
+      "url": "http://localhost:5080",
+      "autoPort": false
+    },
+    {
       "name": "webapp",
       "runtimeExecutable": "npm",
-      "runtimeArgs": ["--prefix", "gestaocolaboradores-webapp", "run", "dev"],
-      "port": 5173,
+      "runtimeArgs": ["--prefix", "gestaocolaboradores-webapp", "run", "dev", "--", "--port", "5175", "--strictPort"],
+      "port": 5175,
       "autoPort": false
     }
   ]

@@ -13,6 +13,7 @@ Adaptado das regras de frontend da horta comunitária, removendo o domínio espe
 - React 19, TypeScript estrito, Vite e Tailwind CSS 4 em `gestaocolaboradores-webapp/`. Não criar uma segunda aplicação.
 - Consumir a API HTTP do backend. Regras de integridade, autorização, persistência, histórico e cálculos permanecem no servidor, conforme `arquitetura-backend.md`.
 - Dependências base: Axios (cliente HTTP), React Router (navegação), Lucide (ícones). Não adicionar estado global, cache de servidor, biblioteca visual, biblioteca de formulários ou gerador de clientes sem necessidade concreta documentada.
+- **Listagens usam o DataGrid do Metronic** (decisão de 09/11/2026), com TanStack Table em paginação manual (`manualPagination`, `rowCount` = `totalCount` da API). Componentes Metronic ficam em `src/components/data-grid/` e `src/components/ui/` (Radix + `class-variance-authority` + `tailwind-merge`), copiados do kit e adaptados aos tokens do projeto; trazer só os componentes efetivamente usados. Diálogos, selects e menus reutilizam esses mesmos componentes em vez de implementações próprias.
 - Fixar versões das dependências diretas e do Node, versionar o lockfile e documentar instalação com `npm ci`. Não atualizar majors automaticamente.
 - Autenticação é a definir/pós-MVP. Não adicionar login, tokens ou administração de usuários sem pedido explícito.
 - Para decisões visuais e de UX, usar a skill `ui-ux-pro-max` e seu `references/project-context.md`.

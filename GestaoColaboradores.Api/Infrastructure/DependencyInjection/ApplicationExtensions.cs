@@ -1,15 +1,45 @@
-using FluentValidation;
+using GestaoColaboradores.Api.Features.Events.CreateEvent;
+using GestaoColaboradores.Api.Features.Events.DeleteEvent;
+using GestaoColaboradores.Api.Features.Events.GetEvent;
+using GestaoColaboradores.Api.Features.Events.ListEvents;
+using GestaoColaboradores.Api.Features.Events.UpdateEvent;
+using GestaoColaboradores.Api.Features.EventStaff.AddEventStaffMember;
+using GestaoColaboradores.Api.Features.EventStaff.ListEventStaff;
+using GestaoColaboradores.Api.Features.EventStaff.ListEventStaffRooms;
+using GestaoColaboradores.Api.Features.EventStaff.RegisterStaffAttendance;
+using GestaoColaboradores.Api.Features.EventStaff.RemoveEventStaffMember;
+using GestaoColaboradores.Api.Features.EventStaff.UpdateEventStaffMember;
+using GestaoColaboradores.Api.Features.Roles.CreateRole;
+using GestaoColaboradores.Api.Features.Roles.DeleteRole;
+using GestaoColaboradores.Api.Features.Roles.ListRoles;
+using GestaoColaboradores.Api.Features.Roles.UpdateRole;
 
 namespace GestaoColaboradores.Api.Infrastructure.DependencyInjection;
 
-/// <summary>Registro dos handlers e validadores dos slices (scoped, injetados diretamente nos endpoints).</summary>
+/// <summary>Registro dos handlers dos slices (scoped, injetados diretamente nos endpoints).</summary>
 internal static class ApplicationExtensions
 {
     internal static IServiceCollection AddApplication(this IServiceCollection services)
     {
         services.AddSingleton(TimeProvider.System);
-        services.AddValidatorsFromAssemblyContaining<Program>(ServiceLifetime.Scoped, includeInternalTypes: true);
-        // Registrar handlers aqui, ex.: services.AddScoped<CreateEmployeeCommandHandler>();
+
+        services.AddScoped<ListRolesQueryHandler>();
+        services.AddScoped<CreateRoleCommandHandler>();
+        services.AddScoped<UpdateRoleCommandHandler>();
+        services.AddScoped<DeleteRoleCommandHandler>();
+
+        services.AddScoped<ListEventsQueryHandler>();
+        services.AddScoped<CreateEventCommandHandler>();
+        services.AddScoped<GetEventQueryHandler>();
+        services.AddScoped<UpdateEventCommandHandler>();
+        services.AddScoped<DeleteEventCommandHandler>();
+
+        services.AddScoped<ListEventStaffQueryHandler>();
+        services.AddScoped<ListEventStaffRoomsQueryHandler>();
+        services.AddScoped<AddEventStaffMemberCommandHandler>();
+        services.AddScoped<UpdateEventStaffMemberCommandHandler>();
+        services.AddScoped<RegisterStaffAttendanceCommandHandler>();
+        services.AddScoped<RemoveEventStaffMemberCommandHandler>();
         return services;
     }
 }

@@ -7,7 +7,9 @@ Base: `EasyDFe/.cursor/rules/dotnet-vsa-ddd.mdc` (também usada no SmartContract
 ## 1. Escopo e baseline
 
 - Aplicar estas regras ao planejar, implementar e revisar o backend. A organização do frontend está em `arquitetura-frontend.mdc`.
-- Baseline técnico: .NET 10, C#, ASP.NET Core Minimal APIs, EF Core com PostgreSQL (`Npgsql.EntityFrameworkCore.PostgreSQL`), OpenAPI/Swagger UI, Serilog e FluentValidation (opcional).
+- Baseline técnico: .NET 10, C#, ASP.NET Core Minimal APIs, EF Core, OpenAPI/Swagger UI, Serilog e FluentValidation (opcional).
+- **Banco atual: SQLite** (`Microsoft.EntityFrameworkCore.Sqlite`), por decisão do responsável em 09/11/2026, para simplificar a primeira etapa. PostgreSQL (`Npgsql.EntityFrameworkCore.PostgreSQL`) é o destino quando houver necessidade de escala. Regras específicas de cada provedor estão nas seções 11, 12 e 16; código fora de `Infrastructure/Persistence/` não depende do provedor.
+- Autenticação: inexistente nesta etapa (decisão de 09/11/2026). Não criar login, usuários ou autoria fictícia.
 - Fixar versões do SDK (`global.json`), pacotes e ferramenta `dotnet-ef` (`dotnet-tools.json`). Não usar versões flutuantes nem atualizar major automaticamente.
 - Autenticação/autorização: provedor **a definir** (pós-MVP). Não instalar nem configurar um provedor como se já estivesse aprovado. Quando a etapa começar, as regras da seção 10 passam a ser exigíveis.
 - Uma regra arquitetural define **como** implementar; não aprova campos obrigatórios, regras trabalhistas ou funcionalidades. Confirmar decisões funcionais com o responsável.
@@ -45,7 +47,7 @@ GestaoColaboradores.Api/
     Persistence/
       AppDbContext.cs
       Configurations/
-      PostgresEnums.cs
+      EnumColumnExtensions.cs
     Migrations/
     Observability/
   Program.cs
@@ -135,12 +137,12 @@ A árvore é ilustrativa; os domínios reais acompanham os casos de uso aprovado
 - Endpoints com `.WithSummary("...")` e `.WithDescription("...")` em pt-BR; Swagger com título e descrição em português.
 - Autorização (quando houver autenticação): verificada no servidor, por ação, resolvida na infraestrutura; domínio não depende de `HttpContext` nem de claims. CORS com origens explícitas.
 
-## 11. Enums e PostgreSQL
+## 11. Enums persistidos
 
-- **Todo `enum` de domínio persistido é mapeado como tipo `ENUM` nativo do PostgreSQL** — proibido `HasConversion<int>()`, conversão para string ou colunas `integer`/`text`.
-- Registro centralizado em `Infrastructure/Persistence/PostgresEnums.cs`, usado no modelo e no provedor (`MapEnum<T>` em `UseNpgsql`).
-- Nome do tipo e labels em **snake_case** (`employment_status`, `on_leave`).
-- Novos valores exigem migration via EF CLI (`ALTER TYPE ... ADD VALUE`). Renomear/remover labels exige estratégia explícita de dados.
+- **Proibido** persistir enum como inteiro (`HasConversion<int>()` ou coluna numérica): o valor gravado deve ser legível e estável.
+- **SQLite (atual):** enums persistidos como **texto com o nome do membro C#** (`HasConversion<string>()`), tamanho máximo explícito e `CHECK` constraint listando os membros válidos (gerado a partir de `Enum.GetNames`). Convenção centralizada em `Infrastructure/Persistence/EnumColumnExtensions.cs`. Renomear membro exige migration de dados.
+- **PostgreSQL (destino):** ao migrar, todo enum passa a tipo `ENUM` nativo, registrado em `Infrastructure/Persistence/PostgresEnums.cs` (`MapEnum<T>` em `UseNpgsql`), tipo e labels em **snake_case** (`attendance_status`, `present`). Novos valores exigem migration via EF CLI (`ALTER TYPE ... ADD VALUE`).
+- A troca de provedor é uma tarefa própria: novas migrations geradas pelo EF CLI para o provedor de destino e migração dos dados existentes; não reaproveitar migrations de SQLite no PostgreSQL.
 
 ## 12. EF Core e migrations
 
@@ -149,8 +151,11 @@ A árvore é ilustrativa; os domínios reais acompanham os casos de uso aprovado
 - **Colunas** em **PascalCase**, alinhadas às propriedades C# (`HasColumnName` só em exceção documentada). Não misturar snake_case nas colunas.
 - SQL textual cita identificadores (`"DepartmentId"`) e é sempre parametrizado.
 - `decimal` com precisão explícita para valores monetários (salário). Configurar nullability, tamanho de strings, FKs, índices únicos (ex.: CPF) e comportamento de exclusão explicitamente; sem cascade delete que apague histórico.
+- **SQLite:** `DateTimeOffset` é persistido como binário UTC (`DateTimeOffsetToBinaryConverter`, convenção global no `AppDbContext`) para permitir ordenação e comparação no banco; `DateOnly` como texto ISO. Busca textual sem acento/caixa usa coluna normalizada (`Normalized*`) mantida pelo domínio, não funções do provedor. Connection string relativa (`Data Source=App_Data/...`) é resolvida a partir do content root; arquivos `.db` não são versionados.
+- Violações de unicidade concorrentes (checagem prévia no handler + índice único) são traduzidas para 409 por `DbUpdateException.IsUniqueConstraintViolation()` em `Infrastructure/Persistence/`.
 - Leituras com `AsNoTracking`, projeção, filtros e paginação antes de materializar. Sem lazy loading e sem N+1.
 - Edições concorrentes usam token de concorrência e versão esperada pelo cliente; `DbUpdateConcurrencyException` vira 409.
+- Edições concorrentes usam coluna `Version` (`Guid`, UUID v7) como `IsConcurrencyToken()`, renovada pelo domínio a cada alteração — funciona igual em SQLite e PostgreSQL.
 - **Toda migration é criada via EF CLI:**
 
 ```bash
@@ -164,7 +169,7 @@ dotnet ef migrations add <NomeMigration> --project GestaoColaboradores.Api --con
 
 - **Toda geração de `Guid` usa `Guid.CreateVersion7()`** — nunca `Guid.NewGuid()`. Inclusive em testes (ou `Guid.Empty` quando determinístico).
 - IDs externos (ex.: `sub` do provedor de identidade) são persistidos como vieram.
-- Coluna `uuid` no PostgreSQL.
+- Coluna `uuid` no PostgreSQL; texto no SQLite (convenção do provedor).
 
 ## 14. Dados pessoais, histórico e auditoria
 
@@ -186,7 +191,8 @@ dotnet ef migrations add <NomeMigration> --project GestaoColaboradores.Api --con
 ## 16. Testes
 
 - **Apenas testes de integração** — testes unitários são proibidos.
-- xUnit + `WebApplicationFactory` + **Testcontainers** (PostgreSQL real, migrations da aplicação); cada teste simula a chamada HTTP completa e asserta dados persistidos, não só o status.
+- xUnit + `WebApplicationFactory` contra o **mesmo provedor de produção**, com as migrations da aplicação; cada teste simula a chamada HTTP completa e asserta dados persistidos, não só o status. Enquanto o provedor for SQLite: arquivo SQLite temporário por fixture (não `:memory:` nem EF InMemory). Ao migrar para PostgreSQL: Testcontainers.
+- Dados de teste fictícios: CPFs gerados com dígitos verificadores válidos pelo helper de teste; nunca copiar dados reais de planilhas.
 - **xUnit1030:** proibido `.ConfigureAwait(false)` em métodos `[Fact]`/`[Theory]`.
 - Relógio controlado (`TimeProvider` fake) e dados isolados; sem sleeps arbitrários.
 
@@ -209,10 +215,10 @@ dotnet ef migrations add <NomeMigration> --project GestaoColaboradores.Api --con
 
 1. Pasta própria em `Features/{Domain}/{UseCase}/` com handler + `*Endpoints.cs` e registro delegado.
 2. Regra de negócio no domínio (factory/método) com `Result<T>`; validação de entrada no handler.
-3. `AppDbContext` direto, consulta com projeção/paginação, tabela snake_case, colunas PascalCase, enums como `ENUM` PG.
+3. `AppDbContext` direto, consulta com projeção/paginação, tabela snake_case, colunas PascalCase, enums como texto com CHECK (SQLite) / `ENUM` nativo (PostgreSQL).
 4. Contrato com enums PascalCase, OpenAPI com dropdown, `WithSummary`/`WithDescription` pt-BR.
 5. Histórico na mesma transação quando a alteração for relevante; nenhum dado pessoal em log.
-6. Teste de integração com Testcontainers assertando dados.
+6. Teste de integração contra o provedor real (SQLite temporário hoje) assertando dados.
 7. Build Release sem warnings; README/documentação atualizados.
 
 Mudanças nestas regras devem ser justificadas junto da alteração correspondente. Se uma tarefa exigir exceção, registrar alcance e razão; não criar arquitetura paralela silenciosamente.

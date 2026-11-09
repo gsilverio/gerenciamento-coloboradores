@@ -21,12 +21,9 @@ internal sealed class AppDbContextFactory : IDesignTimeDbContextFactory<AppDbCon
             .AddJsonFile($"appsettings.{environment}.json", optional: true)
             .AddEnvironmentVariables()
             .Build();
-        var connectionString = configuration["Persistence:ConnectionString"];
-        if (string.IsNullOrWhiteSpace(connectionString))
+        if (!PersistenceExtensions.TryResolveConnectionString(configuration["Persistence:ConnectionString"], projectDirectory, out var connectionString))
             throw new InvalidOperationException("Configure Persistence:ConnectionString ou Persistence__ConnectionString para executar o EF CLI.");
 
-        return new AppDbContext(new DbContextOptionsBuilder<AppDbContext>()
-            .UseNpgsql(connectionString, PostgresEnums.Configure)
-            .Options);
+        return new AppDbContext(new DbContextOptionsBuilder<AppDbContext>().UseSqlite(connectionString).Options);
     }
 }

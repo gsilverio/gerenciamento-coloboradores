@@ -1,38 +1,41 @@
-import { Users } from 'lucide-react'
+import { BriefcaseBusiness, CalendarDays, Users } from 'lucide-react'
+import type { ReactNode } from 'react'
 import { NavLink, Outlet } from 'react-router-dom'
 
-/** Estrutura global: cabeçalho, navegação lateral (desktop) e área de conteúdo. */
+/** Estrutura global: cabeçalho com navegação e área de conteúdo. */
 export function AppLayout() {
   return (
     <div className="flex min-h-dvh flex-col">
       <header className="border-b border-line bg-surface">
-        <div className="flex h-14 items-center gap-3 px-4">
-          <Users aria-hidden="true" className="size-5 text-brand" />
-          <span className="font-semibold">Gestão de Colaboradores</span>
+        <div className="mx-auto flex min-h-14 w-full max-w-[1600px] flex-wrap items-center gap-x-6 gap-y-1 px-4 py-1">
+          <span className="flex items-center gap-2 font-semibold">
+            <Users aria-hidden="true" className="size-5 text-brand" />
+            Gestão de Colaboradores
+          </span>
+          <nav aria-label="Navegação principal" className="flex gap-1">
+            <NavItem to="/events" icon={<CalendarDays aria-hidden="true" className="size-4" />} label="Eventos" />
+            <NavItem to="/roles" icon={<BriefcaseBusiness aria-hidden="true" className="size-4" />} label="Funções" />
+          </nav>
         </div>
       </header>
 
-      <div className="flex flex-1">
-        <nav aria-label="Navegação principal" className="hidden w-60 shrink-0 border-r border-line bg-surface p-3 md:block">
-          <ul className="space-y-1 text-sm">
-            <li>
-              <NavLink
-                to="/"
-                end
-                className={({ isActive }) =>
-                  `flex min-h-11 items-center rounded-md px-3 ${isActive ? 'bg-soft font-medium text-brand-strong' : 'text-muted hover:bg-canvas'}`
-                }
-              >
-                Início
-              </NavLink>
-            </li>
-          </ul>
-        </nav>
-
-        <main className="min-w-0 flex-1 p-4 md:p-6">
-          <Outlet />
-        </main>
-      </div>
+      <main className="mx-auto w-full min-w-0 max-w-[1600px] flex-1 p-4 md:p-6">
+        <Outlet />
+      </main>
     </div>
+  )
+}
+
+function NavItem({ to, icon, label }: { to: string; icon: ReactNode; label: string }) {
+  return (
+    <NavLink
+      to={to}
+      className={({ isActive }) =>
+        `inline-flex min-h-10 items-center gap-2 rounded-md px-3 text-sm ${isActive ? 'bg-soft font-medium text-brand-strong' : 'text-muted hover:bg-canvas'}`
+      }
+    >
+      {icon}
+      {label}
+    </NavLink>
   )
 }

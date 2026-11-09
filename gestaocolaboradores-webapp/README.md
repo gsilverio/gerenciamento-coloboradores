@@ -22,7 +22,9 @@ Em desenvolvimento, `/api` é encaminhado pelo proxy do Vite para `http://localh
 ## Estrutura
 
 - `src/features/{feature}/` — páginas, componentes, hooks, serviços e tipos de cada fluxo.
-- `src/components/` — componentes compartilhados (ex.: `AppLayout`).
+- `src/features/events/` — eventos e colaboradores do evento; `src/features/roles/` — catálogo de funções.
+- `src/components/` — componentes compartilhados (`AppLayout`, `PagedDataGrid`, `RowActions`, `ConfirmDialog`, `FormField`, `ErrorAlert`) e kit Metronic em `data-grid/` e `ui/`.
 - `src/services/http.ts` — cliente Axios único com normalização de ProblemDetails, rede, timeout e cancelamento.
+- `src/hooks/` — consultas canceláveis/paginadas (`useRemote`, `usePagedRemote`) e `useDebouncedValue`.
 - `src/types/` — contratos compartilhados (`Page<T>`, `ApiError`).
 - Tokens visuais em `@theme` (`src/index.css`); paleta atual é provisória.

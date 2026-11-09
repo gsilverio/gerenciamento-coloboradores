@@ -3,8 +3,8 @@ using System.Net.Http.Json;
 
 namespace GestaoColaboradores.Api.IntegrationTests.Operations;
 
-[Collection(PostgresCollection.Name)]
-public sealed class HealthAndDocumentationTests(PostgresFixture fixture)
+[Collection(ApiCollection.Name)]
+public sealed class HealthAndDocumentationTests(ApiFixture fixture)
 {
     [Fact]
     public async Task Liveness_responds_healthy()
@@ -14,31 +14,32 @@ public sealed class HealthAndDocumentationTests(PostgresFixture fixture)
         var response = await client.GetAsync("/health/live");
 
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
-        var body = await response.Content.ReadFromJsonAsync<HealthResponse>();
-        Assert.Equal("Healthy", body?.Status);
+        Assert.Equal("Healthy", (await response.Content.ReadFromJsonAsync<HealthResponse>())?.Status);
     }
 
     [Fact]
-    public async Task Readiness_connects_to_postgres()
+    public async Task Readiness_connects_to_database()
     {
         using var client = fixture.Api.CreateClient();
 
         var response = await client.GetAsync("/health/ready");
 
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
-        var body = await response.Content.ReadFromJsonAsync<HealthResponse>();
-        Assert.Equal("Healthy", body?.Status);
+        Assert.Equal("Healthy", (await response.Content.ReadFromJsonAsync<HealthResponse>())?.Status);
     }
 
     [Fact]
-    public async Task OpenApi_document_is_published()
+    public async Task OpenApi_documents_enums_as_member_names()
     {
         using var client = fixture.Api.CreateClient();
 
         var response = await client.GetAsync("/openapi/v1.json");
+        var document = await response.Content.ReadAsStringAsync();
 
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
-        Assert.Contains("Gestão de Colaboradores", await response.Content.ReadAsStringAsync());
+        Assert.Contains("Gestão de Colaboradores", document);
+        Assert.Contains("\"Absent\"", document);
+        Assert.Contains("\"Present\"", document);
     }
 
     [Fact]

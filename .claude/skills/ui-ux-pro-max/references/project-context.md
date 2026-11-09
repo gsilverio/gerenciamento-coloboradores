@@ -6,7 +6,8 @@ Leia este contexto antes de consultar os catálogos da skill. As recomendações
 
 - Arquitetura: `.codex/arquitetura-frontend.mdc`, espelhada em `.claude/rules/arquitetura-frontend.md`. Leia integralmente antes de planejar ou implementar frontend. Para mudanças de contrato, leia também a arquitetura do backend.
 - Aplicação: `gestaocolaboradores-webapp/` com React 19, TypeScript estrito, Vite e Tailwind 4. Consultas de stack usam `react` e, quando necessário, `html-tailwind`; exemplos Next.js/shadcn da skill não são a stack deste projeto.
-- Estado visual: o CSS global com `@theme` e `src/components/` do webapp, quando existirem. Enquanto não houver identidade visual definida, a primeira decisão de paleta/tipografia deve ser proposta e aprovada, não aplicada a partir de uma sugestão automática.
+- Estado visual: o CSS global com `@theme` e `src/components/` do webapp. Componentes Metronic (DataGrid, Button, Dialog, Select, DropdownMenu, Input) estão em `src/components/data-grid` e `src/components/ui`; reutilize-os e não instale outro kit.
+- Domínio atual: catálogo global de funções e eventos (ex.: aplicação do ENEM) com colaboradores alocados por função, sala (texto livre, com sugestões das salas já usadas no evento), presença e observação. A tela principal é a gestão do evento: listagem densa, filtros e marcação rápida de presença. Enquanto não houver identidade visual definida, a primeira decisão de paleta/tipografia deve ser proposta e aprovada, não aplicada a partir de uma sugestão automática.
 
 ## Direção de interface
 

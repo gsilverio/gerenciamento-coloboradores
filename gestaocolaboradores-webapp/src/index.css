@@ -16,7 +16,15 @@
   --color-line: #e2e8f0;
   --color-soft: #eff6ff;
   --color-danger: #b91c1c;
+  --color-success: #15803d;
+  --color-warning: #a16207;
   --color-focus: #2563eb;
+  --color-light-light: #ffffff;
+}
+
+/* Utilitários referenciados pelos componentes Metronic copiados. */
+@utility scrollable-y-auto {
+  overflow-y: auto;
 }
 
 @layer base {
@@ -26,5 +34,33 @@
 
   :focus-visible {
     @apply outline-2 outline-offset-2 outline-focus;
+  }
+}
+
+/* Estrutura do Dialog (Metronic). */
+@layer components {
+  .modal-header {
+    @apply flex flex-col gap-1 border-b border-line px-5 pe-14;
+  }
+
+  .modal-title {
+    @apply text-base font-semibold text-ink;
+  }
+
+  .modal-body {
+    @apply px-5 py-4;
+  }
+
+  .modal-footer {
+    @apply flex flex-wrap items-center justify-end gap-2 border-t border-line px-5 py-3;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  ::before,
+  ::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
   }
 }
