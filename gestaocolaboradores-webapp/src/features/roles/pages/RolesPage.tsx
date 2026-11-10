@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react'
 import type { ColumnDef } from '@tanstack/react-table'
 import { Plus, Search } from 'lucide-react'
 import { ConfirmDialog } from '../../../components/ConfirmDialog'
+import { DataGridColumnHeader } from '../../../components/data-grid/data-grid-column-header'
 import { PagedDataGrid } from '../../../components/PagedDataGrid'
 import { RowActions } from '../../../components/RowActions'
 import { Button } from '../../../components/ui/button'
@@ -26,15 +27,18 @@ export function RolesPage() {
       { id: 'name', header: 'Função', size: 260, cell: ({ row }) => <span className="font-medium">{row.original.name}</span> },
       {
         id: 'description',
-        header: 'Descrição',
+        header: ({ column }) => <DataGridColumnHeader title="Descrição" column={column} />,
         size: 400,
-        meta: { headerClassName: 'hidden md:table-cell', cellClassName: 'hidden md:table-cell text-muted' },
+        meta: { headerTitle: 'Descrição', headerClassName: 'hidden md:table-cell', cellClassName: 'hidden md:table-cell text-muted-foreground' },
         cell: ({ row }) => row.original.description ?? '—',
       },
       { id: 'staffCount', header: 'Em uso', size: 100, meta: { cellClassName: 'tabular-nums' }, cell: ({ row }) => row.original.staffCount },
       {
         id: 'actions',
         header: () => <span className="sr-only">Ações</span>,
+        enableHiding: false,
+        enablePinning: false,
+        enableResizing: false,
         size: 56,
         cell: ({ row }) => (
           <RowActions
@@ -57,7 +61,7 @@ export function RolesPage() {
       <header className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h1 className="text-xl font-semibold">Funções</h1>
-          <p className="text-sm text-muted">Catálogo usado ao alocar colaboradores em qualquer evento.</p>
+          <p className="text-sm text-muted-foreground">Catálogo usado ao alocar colaboradores em qualquer evento.</p>
         </div>
         <Button
           type="button"
@@ -72,11 +76,12 @@ export function RolesPage() {
       </header>
 
       <div className="relative w-full sm:w-72">
-        <Search aria-hidden="true" className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted" />
+        <Search aria-hidden="true" className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
         <Input aria-label="Buscar função" placeholder="Buscar função" className="pl-9" value={search} onChange={(e) => setSearch(e.target.value)} />
       </div>
 
       <PagedDataGrid
+        storageKey="gestao-colaboradores:roles-grid-columns"
         label="Funções"
         noun="funções"
         columns={columns}

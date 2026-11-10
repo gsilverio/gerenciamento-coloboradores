@@ -25,7 +25,7 @@ export function FormField({ id, label, error, hint, required, className, childre
       </Label>
       {children({ id, 'aria-invalid': !!error, 'aria-describedby': describedBy })}
       {hint && !error && (
-        <p id={hintId} className="text-xs text-muted">
+        <p id={hintId} className="text-xs text-muted-foreground">
           {hint}
         </p>
       )}

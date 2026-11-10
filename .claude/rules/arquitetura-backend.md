@@ -172,7 +172,8 @@ dotnet ef migrations add <NomeMigration> --project GestaoColaboradores.Api --con
 ```
 
 - **Aplicação automática em runtime** — `ApplyMigrationsAsync()` em `Program.cs` executa `Database.MigrateAsync()` na subida da API; falha de migration impede a inicialização. Não usar `EnsureCreated`.
-- Sem seed automático de dados de negócio; fixtures de teste só em bancos descartáveis.
+- Sem seed automático de dados de negócio; fixtures de teste só em bancos descartáveis. **Exceção autorizada em 09/11/2026:** catálogo inicial de funções extraído da planilha de organização, declarado em `Infrastructure/Persistence/Seeds/StaffRoleSeed.cs` (`HasData`, IDs fixos) e aplicado uma única vez pela migration `AddStaffAllocationAndSeedRoles`, que insere apenas nomes ainda inexistentes. Não estender a eventos ou colaboradores.
+- **Banco local preservado entre execuções:** o arquivo SQLite de desenvolvimento (`App_Data/`) guarda dados reais de uso. Depois que uma migration foi commitada, mudanças de esquema são sempre migrations novas e aditivas — proibido regerar migrations já commitadas, apagar o arquivo do banco ou limpar registros que não foram criados pela própria verificação. Migrations com dados devem tolerar registros já existentes e ser validadas numa cópia do banco antes de aplicar.
 
 ## 13. Identificadores (UUID v7)
 

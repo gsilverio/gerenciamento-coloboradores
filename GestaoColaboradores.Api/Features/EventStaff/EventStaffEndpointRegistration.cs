@@ -1,6 +1,9 @@
 using GestaoColaboradores.Api.Features.EventStaff.AddEventStaffMember;
+using GestaoColaboradores.Api.Features.EventStaff.ExportEventStaff;
+using GestaoColaboradores.Api.Features.EventStaff.ImportEventStaff;
 using GestaoColaboradores.Api.Features.EventStaff.ListEventStaff;
 using GestaoColaboradores.Api.Features.EventStaff.ListEventStaffRooms;
+using GestaoColaboradores.Api.Features.EventStaff.RegisterStaffAllocation;
 using GestaoColaboradores.Api.Features.EventStaff.RegisterStaffAttendance;
 using GestaoColaboradores.Api.Features.EventStaff.RemoveEventStaffMember;
 using GestaoColaboradores.Api.Features.EventStaff.UpdateEventStaffMember;
@@ -14,8 +17,11 @@ public static class EventStaffEndpointRegistration
     public static RouteGroupBuilder MapEventStaffEndpoints(this RouteGroupBuilder v1) =>
         v1.MapListEventStaffEndpoints()
             .MapListEventStaffRoomsEndpoints()
+            .MapExportEventStaffEndpoints()
+            .MapImportEventStaffEndpoints()
             .MapAddEventStaffMemberEndpoints()
             .MapUpdateEventStaffMemberEndpoints()
             .MapRegisterStaffAttendanceEndpoints()
+            .MapRegisterStaffAllocationEndpoints()
             .MapRemoveEventStaffMemberEndpoints();
 }

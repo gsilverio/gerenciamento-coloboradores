@@ -1,7 +1,7 @@
 import { type ReactNode } from 'react';
 import { ChevronLeftIcon, ChevronRightIcon } from 'lucide-react';
 
-import { useDataGrid } from './data-grid-context';
+import { useDataGrid } from './data-grid';
 import { Button } from '../ui/button';
 import { cn } from '../libs/utils';
 import { Skeleton } from '../ui/skeleton';
@@ -22,7 +22,6 @@ interface DataGridPaginationProps {
 }
 
 function DataGridPagination(props: DataGridPaginationProps) {
-  "use no memo";
   const { table, recordCount, isLoading } = useDataGrid();
 
   const defaultProps: Partial<DataGridPaginationProps> = {
@@ -42,7 +41,7 @@ function DataGridPagination(props: DataGridPaginationProps) {
   const btnArrowClasses = btnBaseClasses + ' rtl:transform rtl:rotate-180';
   const pageIndex = table.getState().pagination.pageIndex;
   const pageSize = table.getState().pagination.pageSize;
-  const from = recordCount === 0 ? 0 : pageIndex * pageSize + 1;
+  const from = pageIndex * pageSize + 1;
   const to = Math.min((pageIndex + 1) * pageSize, recordCount);
   const pageCount = table.getPageCount();
 
@@ -72,13 +71,10 @@ function DataGridPagination(props: DataGridPaginationProps) {
       buttons.push(
         <Button
           key={i}
-          aria-label={`Página ${i + 1}`}
-          aria-current={pageIndex === i ? "page" : undefined}
-          disabled={isLoading}
           size="sm"
           variant="ghost"
-          className={cn(btnBaseClasses, 'text-muted ', {
-            'bg-brand text-white rounded-full hover:bg-brand': pageIndex === i,
+          className={cn(btnBaseClasses, 'text-muted-foreground ', {
+            'bg-[#1B84FF] rounded-full hover:bg-[#1B84FF]': pageIndex === i,
           })}
           onClick={() => {
             if (pageIndex !== i) {
@@ -135,12 +131,15 @@ function DataGridPagination(props: DataGridPaginationProps) {
         mergedProps?.className,
       )}
     >
-
+      {/* MUDANÇA 1: 
+         Removido o ternário {isLoading ? skeleton : ...} 
+         Adicionada classe de opacidade para feedback visual
+      */}
       <div className={cn("flex flex-wrap items-center space-x-2.5 pb-2.5 sm:pb-0 order-2 sm:order-1", isLoading && "opacity-50 pointer-events-none")}>
 
-
+        {/* Não renderizamos mais o Skeleton aqui */}
         <>
-          <div className="text-sm text-muted">Itens por página</div>
+          <div className="text-sm text-muted-foreground">Itens por pagina</div>
           <Select
             value={`${pageSize}`}
             disabled={isLoading} // <--- Adicionado disabled
@@ -150,10 +149,10 @@ function DataGridPagination(props: DataGridPaginationProps) {
               table.setPageSize(newPageSize);
             }}
           >
-            <SelectTrigger aria-label="Itens por página" className="w-fit" size="sm">
+            <SelectTrigger className="w-fit" size="sm">
               <SelectValue placeholder={`${pageSize}`} />
             </SelectTrigger>
-            <SelectContent side="top" className="min-w-[50px] bg-white">
+            <SelectContent side="top" className="min-w-[50px] bg-[#f3f3f3]">
               {mergedProps?.sizes?.map((size: number) => (
                 <SelectItem key={size} value={`${size}`}>
                   {size}
@@ -164,12 +163,15 @@ function DataGridPagination(props: DataGridPaginationProps) {
         </>
       </div>
 
-
+      {/* MUDANÇA 2: 
+         Removido o ternário do Skeleton da paginação
+         Adicionada classe de opacidade
+      */}
       <div className={cn("flex flex-col sm:flex-row justify-center sm:justify-end items-center gap-2.5 pt-2.5 sm:pt-0 order-1 sm:order-2", isLoading && "opacity-50 pointer-events-none")}>
 
-
+        {/* Não renderizamos mais o Skeleton aqui */}
         <>
-          <div className="text-sm text-muted text-nowrap order-2 sm:order-1">
+          <div className="text-sm text-muted-foreground text-nowrap order-2 sm:order-1">
             {paginationInfo}
           </div>
           {pageCount > 1 && (
@@ -181,14 +183,14 @@ function DataGridPagination(props: DataGridPaginationProps) {
                 onClick={() => table.previousPage()}
                 disabled={!table.getCanPreviousPage() || isLoading} // <--- Adicionado || isLoading
               >
-                <span className="sr-only">Página anterior</span>
+                <span className="sr-only">Go to previous page</span>
                 <ChevronLeftIcon className="size-4" />
               </Button>
 
               {renderEllipsisPrevButton()}
 
-
-
+              {/* Botões numerados */}
+              {/* Nota: Você deve adicionar disabled={isLoading} dentro da função renderPageButtons ou usar a div pai com pointer-events-none como fiz acima */}
               {renderPageButtons()}
 
               {renderEllipsisNextButton()}
@@ -200,7 +202,7 @@ function DataGridPagination(props: DataGridPaginationProps) {
                 onClick={() => table.nextPage()}
                 disabled={!table.getCanNextPage() || isLoading} // <--- Adicionado || isLoading
               >
-                <span className="sr-only">Próxima página</span>
+                <span className="sr-only">Go to next page</span>
                 <ChevronRightIcon className="size-4" />
               </Button>
             </div>

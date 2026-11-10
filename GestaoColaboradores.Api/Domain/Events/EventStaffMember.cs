@@ -41,8 +41,8 @@ public sealed class EventStaffMember
     /// <summary>CPF (11 dígitos).</summary>
     public Cpf Cpf { get; private set; }
 
-    /// <summary>Função do catálogo (referência por identidade).</summary>
-    public Guid RoleId { get; private set; }
+    /// <summary>Função do catálogo (referência por identidade); vazia em pré-cadastros importados até ser atribuída.</summary>
+    public Guid? RoleId { get; private set; }
 
     /// <summary>Sala (ex.: "101"), quando houver.</summary>
     public string? Room { get; private set; }
@@ -52,6 +52,9 @@ public sealed class EventStaffMember
 
     /// <summary>Presença no dia do evento.</summary>
     public AttendanceStatus Attendance { get; private set; }
+
+    /// <summary>Indica se a alocação foi confirmada (coluna "ALOCADO" da planilha de organização).</summary>
+    public bool IsAllocated { get; private set; }
 
     /// <summary>Observação livre (ex.: "não vai", "está em outra coordenação").</summary>
     public string? Notes { get; private set; }
@@ -99,6 +102,14 @@ public sealed class EventStaffMember
         return Result<Unit>.Success(Unit.Value);
     }
 
+    /// <summary>Confirma ou desfaz a alocação.</summary>
+    public void RegisterAllocation(bool allocated, DateTimeOffset now)
+    {
+        IsAllocated = allocated;
+        Version = Guid.CreateVersion7();
+        UpdatedAt = now;
+    }
+
     /// <summary>Normaliza uma sala para filtro e comparação.</summary>
     public static string? NormalizeRoom(string? room)
     {
@@ -119,7 +130,7 @@ public sealed class EventStaffMember
             return Result<Unit>.Failure(cpf.ErrorMessage!, cpf.ErrorStatusCode);
 
         if (data.RoleId == Guid.Empty)
-            return Result<Unit>.Failure("Selecione a função.", 400);
+            return Result<Unit>.Failure("Função inválida.", 400);
 
         var room = SearchText.CollapseSpacesOrNull(data.Room);
         if (room?.Length > RoomMaxLength)
@@ -145,7 +156,7 @@ public sealed class EventStaffMember
 /// <summary>Dados editáveis da alocação de um colaborador.</summary>
 /// <param name="FullName">Nome completo.</param>
 /// <param name="Cpf">CPF com ou sem máscara.</param>
-/// <param name="RoleId">Função do catálogo.</param>
+/// <param name="RoleId">Função do catálogo (opcional).</param>
 /// <param name="Room">Sala (opcional).</param>
 /// <param name="Notes">Observação.</param>
-public sealed record StaffAssignmentData(string? FullName, string? Cpf, Guid RoleId, string? Room, string? Notes);
+public sealed record StaffAssignmentData(string? FullName, string? Cpf, Guid? RoleId, string? Room, string? Notes);

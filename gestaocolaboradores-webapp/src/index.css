@@ -11,15 +11,43 @@
   --color-brand-strong: #1e3a8a;
   --color-canvas: #f8fafc;
   --color-surface: #ffffff;
+  --color-header: #eef2f7;
   --color-ink: #0f172a;
-  --color-muted: #475569;
   --color-line: #e2e8f0;
   --color-soft: #eff6ff;
   --color-danger: #b91c1c;
+  --color-danger-soft: #fee2e2;
+  --color-warning-soft: #fef3c7;
   --color-success: #15803d;
   --color-warning: #a16207;
   --color-focus: #2563eb;
   --color-light-light: #ffffff;
+
+  /*
+   * Tokens do tema Metronic/shadcn usados pelo DataGrid e componentes trazidos do EasyDFe
+   * (mesmos valores de EasyDFe/easydfe-webapp/src/styles/shadcn.ui.css). Exceção: muted-foreground mais escuro
+   * para manter contraste AA no texto secundário.
+   */
+  --color-background: hsl(0 0% 100%);
+  --color-foreground: hsl(223 32% 22%);
+  --color-card: hsl(0 0% 100%);
+  --color-card-foreground: hsl(223 32% 22%);
+  --color-popover: hsl(0 0% 100%);
+  --color-popover-foreground: hsl(223 32% 22%);
+  --color-primary: hsl(212 88% 51%);
+  --color-primary-foreground: hsl(0 0% 100%);
+  --color-secondary: hsl(137 89% 40%);
+  --color-secondary-foreground: hsl(0 0% 100%);
+  --color-muted: hsl(230 25% 95%);
+  --color-muted-foreground: #475569;
+  --color-accent: hsl(230 25% 95%);
+  --color-accent-foreground: hsl(223 32% 22%);
+  --color-destructive: hsl(349 86% 50%);
+  --color-destructive-foreground: hsl(0 0% 100%);
+  --color-border: hsl(230 25% 95%);
+  --color-input: hsl(225 23% 89%);
+  --color-ring: hsl(212 88% 51%);
+  --radius: 0.5rem;
 }
 
 /* Utilitários referenciados pelos componentes Metronic copiados. */
@@ -27,7 +55,23 @@
   overflow-y: auto;
 }
 
+@utility scrollable-x-auto {
+  overflow-x: auto;
+}
+
 @layer base {
+  /*
+   * Cor padrão de borda (Tailwind 4 usa currentColor). Equivale ao cinza claro que o EasyDFe obtém do Tailwind 3,
+   * usado pelas divisórias do DataGrid (border-e/border-b sem cor explícita).
+   */
+  *,
+  ::after,
+  ::before,
+  ::backdrop,
+  ::file-selector-button {
+    border-color: #dbdfe9;
+  }
+
   html {
     @apply bg-canvas text-ink antialiased;
   }

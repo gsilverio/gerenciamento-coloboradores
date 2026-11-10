@@ -15,7 +15,7 @@ export function ErrorAlert({ error, onRetry, className }: ErrorAlertProps) {
       <AlertTriangle aria-hidden="true" className="mt-0.5 size-4 shrink-0" />
       <div className="min-w-0 flex-1">
         <p className="font-medium">{error.message}</p>
-        {error.traceId && <p className="mt-0.5 text-xs text-muted">Código para suporte: {error.traceId}</p>}
+        {error.traceId && <p className="mt-0.5 text-xs text-muted-foreground">Código para suporte: {error.traceId}</p>}
       </div>
       {onRetry && (
         <Button type="button" variant="outline" size="sm" onClick={onRetry}>

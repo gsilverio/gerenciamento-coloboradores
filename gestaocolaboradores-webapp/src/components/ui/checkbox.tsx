@@ -3,17 +3,17 @@
 import * as React from 'react';
 import { cva, type VariantProps } from 'class-variance-authority';
 import { Check, Minus } from 'lucide-react';
-import * as CheckboxPrimitive from '@radix-ui/react-checkbox';
+import { Checkbox as CheckboxPrimitive } from 'radix-ui';
 import { cn } from '../libs/utils';
 
 // Define the variants for the Checkbox using cva.
 const checkboxVariants = cva(
   `
-    group peer bg-white shrink-0 rounded-none border-2 border-[#767676] ring-offset-white focus-visible:outline-none
-    focus-visible:ring-2 focus-visible:ring-focus focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50
-    aria-invalid:border-danger/60 aria-invalid:ring-danger/10 dark:aria-invalid:border-danger dark:aria-invalid:ring-danger/20
-    [[data-invalid=true]_&]:border-danger/60 [[data-invalid=true]_&]:ring-danger/10 dark:[[data-invalid=true]_&]:border-danger dark:[[data-invalid=true]_&]:ring-danger/20
-    data-[state=checked]:bg-brand data-[state=checked]:border-brand data-[state=checked]:text-white data-[state=indeterminate]:bg-brand data-[state=indeterminate]:border-brand data-[state=indeterminate]:text-white
+    group peer bg-background shrink-0 rounded-none border-2 border-[#767676] ring-offset-background focus-visible:outline-none
+    focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50 
+    aria-invalid:border-destructive/60 aria-invalid:ring-destructive/10 dark:aria-invalid:border-destructive dark:aria-invalid:ring-destructive/20
+    [[data-invalid=true]_&]:border-destructive/60 [[data-invalid=true]_&]:ring-destructive/10 dark:[[data-invalid=true]_&]:border-destructive dark:[[data-invalid=true]_&]:ring-destructive/20
+    data-[state=checked]:bg-primary data-[state=checked]:border-primary data-[state=checked]:text-primary-foreground data-[state=indeterminate]:bg-primary data-[state=indeterminate]:border-primary data-[state=indeterminate]:text-primary-foreground
     [&_svg]:!text-white
     `,
   {

@@ -12,9 +12,14 @@ Regras de arquitetura: [backend](.codex/arquitetura-backend.md) e [frontend](.co
 
 ## Fluxo atual
 
-1. **Funções** — catálogo global (nome único + descrição), reutilizado em todos os eventos; função em uso não é excluída.
+1. **Funções** — catálogo global (nome único + descrição), reutilizado em todos os eventos; função em uso não é excluída. A primeira migration de dados carrega as funções da planilha de organização do ENEM (sem duplicar nomes existentes).
 2. **Eventos** — lista e cadastro (nome, data, local).
-3. **Evento › Colaboradores** — nome, CPF (único no evento), função do catálogo, sala (texto livre, com sugestões das salas já usadas no evento), observação; presença marcada direto na grade.
+3. **Evento › Colaboradores** — nome, CPF (único no evento), função (opcional), sala (texto livre), presença, alocação e observação.
+   - **Lista**: edição direta na grade (duplo clique/Enter em nome, CPF, sala e observação; selects de função e presença; botão de alocação), linhas em vermelho para faltas e em amarelo para observações.
+   - **Por função**: lista agrupada só com as funções que têm colaboradores no evento ("Sem função" primeiro), com totais por grupo e troca de função pelo select da linha.
+   - **Importar planilha** `.xlsx`/`.csv` (coluna A = nome, B = CPF) para pré-cadastro sem função; **Exportar `.xlsx`** com todos os dados e o resumo.
+
+O banco SQLite local (`App_Data/`) é preservado entre execuções; mudanças de esquema chegam por migrations novas aplicadas na inicialização.
 
 Sem autenticação nesta etapa.
 

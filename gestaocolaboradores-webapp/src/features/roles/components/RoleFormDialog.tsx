@@ -81,7 +81,7 @@ function RoleForm({ role, onClose, onSaved }: { role?: StaffRole; onClose: () =>
           </p>
         )}
         {role && role.staffCount > 0 && (
-          <p className="text-sm text-muted">O novo nome vale para as {role.staffCount} alocação(ões) que já usam esta função.</p>
+          <p className="text-sm text-muted-foreground">O novo nome vale para as {role.staffCount} alocação(ões) que já usam esta função.</p>
         )}
         <FormField id="role-name" label="Nome" required error={nameError} hint='Ex.: "Chefe de sala", "Ledor – Inglês".'>
           {(control) => <Input {...control} value={name} maxLength={80} autoFocus onChange={(e) => setName(e.target.value)} />}

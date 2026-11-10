@@ -1,4 +1,5 @@
 using GestaoColaboradores.Api.Domain.Roles;
+using GestaoColaboradores.Api.Infrastructure.Persistence.Seeds;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 
@@ -16,5 +17,7 @@ internal sealed class StaffRoleConfiguration : IEntityTypeConfiguration<StaffRol
         builder.Property(x => x.Description).HasMaxLength(StaffRole.DescriptionMaxLength);
         builder.Property(x => x.Version).IsConcurrencyToken();
         builder.HasIndex(x => x.NormalizedName).IsUnique();
+
+        StaffRoleSeed.Apply(builder);
     }
 }

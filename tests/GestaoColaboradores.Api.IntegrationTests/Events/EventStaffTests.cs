@@ -74,10 +74,9 @@ public sealed class EventStaffTests(ApiFixture fixture)
     }
 
     [Theory]
-    [InlineData("""{"fullName":"Pessoa Fictícia","cpf":"CPF"}""")]
     [InlineData("""{"fullName":"Pessoa Fictícia","cpf":"CPF","roleId":"00000000-0000-0000-0000-000000000000"}""")]
     [InlineData("""{"fullName":"Pessoa Fictícia","cpf":"CPF","roleId":"0195f0d4-0000-7000-8000-000000000000"}""")]
-    public async Task Missing_or_unknown_role_is_rejected(string json)
+    public async Task Empty_or_unknown_role_is_rejected(string json)
     {
         using var client = fixture.Api.CreateClient();
         var eventId = (await TestData.CreateEventAsync(client)).Id();
@@ -88,6 +87,25 @@ public sealed class EventStaffTests(ApiFixture fixture)
         Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
         var list = await client.GetFromJsonAsync<JsonElement>($"/api/v1/events/{eventId}/staff");
         Assert.Equal(0, list.GetProperty("totalCount").GetInt32());
+    }
+
+    [Fact]
+    public async Task Member_without_role_is_accepted_listed_last_and_filterable()
+    {
+        using var client = fixture.Api.CreateClient();
+        var eventId = (await TestData.CreateEventAsync(client)).Id();
+        var roleId = (await TestData.CreateRoleAsync(client)).Id();
+        await TestData.AddStaffAsync(client, eventId, new { fullName = "Ana Sem Função", cpf = TestData.NewCpf() });
+        await TestData.AddStaffAsync(client, eventId, new { fullName = "Zeca Com Função", cpf = TestData.NewCpf(), roleId });
+
+        var all = await client.GetFromJsonAsync<JsonElement>($"/api/v1/events/{eventId}/staff");
+        var withoutRole = await client.GetFromJsonAsync<JsonElement>($"/api/v1/events/{eventId}/staff?withoutRole=true");
+        var summary = await client.GetFromJsonAsync<JsonElement>($"/api/v1/events/{eventId}");
+
+        Assert.Equal(["Zeca Com Função", "Ana Sem Função"], Names(all));
+        Assert.Equal(JsonValueKind.Null, all.GetProperty("items")[1].GetProperty("roleId").ValueKind);
+        Assert.Equal(["Ana Sem Função"], Names(withoutRole));
+        Assert.Equal(1, summary.GetProperty("withoutRoleCount").GetInt32());
     }
 
     [Fact]
@@ -170,6 +188,34 @@ public sealed class EventStaffTests(ApiFixture fixture)
         Assert.Equal(0, summary.GetProperty("pendingCount").GetInt32());
         var filtered = await client.GetFromJsonAsync<JsonElement>($"/api/v1/events/{eventId}/staff?attendance=Present");
         Assert.Equal(1, filtered.GetProperty("totalCount").GetInt32());
+    }
+
+    [Fact]
+    public async Task Allocation_toggles_independently_of_attendance_and_updates_summary_and_filter()
+    {
+        using var client = fixture.Api.CreateClient();
+        var eventId = (await TestData.CreateEventAsync(client)).Id();
+        var roleId = (await TestData.CreateRoleAsync(client)).Id();
+        var member = await (await TestData.AddStaffAsync(client, eventId, new { fullName = "Pessoa Alocada", cpf = TestData.NewCpf(), roleId }))
+            .Content.ReadFromJsonAsync<JsonElement>();
+        await TestData.AddStaffAsync(client, eventId, new { fullName = "Pessoa Não Alocada", cpf = TestData.NewCpf(), roleId });
+        var url = $"/api/v1/events/{eventId}/staff/{member.Id()}/allocation";
+        Assert.False(member.GetProperty("allocated").GetBoolean());
+
+        var allocated = await client.PutAsJsonAsync(url, new { allocated = true, expectedVersion = member.GetProperty("version").GetGuid() });
+        var stale = await client.PutAsJsonAsync(url, new { allocated = false, expectedVersion = member.GetProperty("version").GetGuid() });
+        var missing = await client.PutAsJsonAsync(url, new { expectedVersion = Guid.Empty });
+
+        Assert.Equal(HttpStatusCode.OK, allocated.StatusCode);
+        var body = await allocated.Content.ReadFromJsonAsync<JsonElement>();
+        Assert.True(body.GetProperty("allocated").GetBoolean());
+        Assert.Equal("Pending", body.GetProperty("attendance").GetString());
+        Assert.Equal(HttpStatusCode.Conflict, stale.StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, missing.StatusCode);
+        var summary = await client.GetFromJsonAsync<JsonElement>($"/api/v1/events/{eventId}");
+        Assert.Equal(1, summary.GetProperty("allocatedCount").GetInt32());
+        Assert.Equal(["Pessoa Alocada"], Names(await client.GetFromJsonAsync<JsonElement>($"/api/v1/events/{eventId}/staff?allocated=true")));
+        Assert.Equal(["Pessoa Não Alocada"], Names(await client.GetFromJsonAsync<JsonElement>($"/api/v1/events/{eventId}/staff?allocated=false")));
     }
 
     [Fact]

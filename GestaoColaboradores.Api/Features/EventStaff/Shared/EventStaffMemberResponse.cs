@@ -9,20 +9,22 @@ namespace GestaoColaboradores.Api.Features.EventStaff.Shared;
 /// <param name="Id">Identificador.</param>
 /// <param name="FullName">Nome completo.</param>
 /// <param name="Cpf">CPF (11 dígitos, sem máscara).</param>
-/// <param name="RoleId">Função do catálogo.</param>
-/// <param name="RoleName">Nome atual da função.</param>
+/// <param name="RoleId">Função do catálogo, quando atribuída.</param>
+/// <param name="RoleName">Nome atual da função, quando atribuída.</param>
 /// <param name="Room">Sala, quando houver.</param>
 /// <param name="Attendance">Presença (<see cref="AttendanceStatus"/>: Pending, Present, Absent).</param>
+/// <param name="Allocated">Alocação confirmada.</param>
 /// <param name="Notes">Observação.</param>
 /// <param name="Version">Versão atual, enviada de volta em edições.</param>
 public sealed record EventStaffMemberResponse(
     Guid Id,
     string FullName,
     string Cpf,
-    Guid RoleId,
-    string RoleName,
+    Guid? RoleId,
+    string? RoleName,
     string? Room,
     string Attendance,
+    bool Allocated,
     string? Notes,
     Guid Version)
 {
@@ -33,15 +35,29 @@ public sealed record EventStaffMemberResponse(
         /// <summary>Colaborador.</summary>
         public required EventStaffMember Member { get; init; }
 
-        /// <summary>Função.</summary>
-        public required StaffRole Role { get; init; }
+        /// <summary>Função, quando atribuída.</summary>
+        public StaffRole? Role { get; init; }
     }
 
-    /// <summary>Junta membros e funções mantendo tipos de domínio para filtros e ordenação.</summary>
+    /// <summary>Junta membros e funções (left join: pré-cadastros sem função) mantendo tipos de domínio para filtros e ordenação.</summary>
     internal static IQueryable<Row> Join(IQueryable<EventStaffMember> staff, IQueryable<StaffRole> roles) =>
         from member in staff
-        join role in roles on member.RoleId equals role.Id
+        join role in roles on member.RoleId equals role.Id into memberRoles
+        from role in memberRoles.DefaultIfEmpty()
         select new Row { Member = member, Role = role };
+
+    /// <summary>
+    /// Ordem padrão (lista e exportação): sala por tamanho e texto ("101" &lt; "210" &lt; "1010"), função e nome;
+    /// sem sala e sem função por último; desempate por Id.
+    /// </summary>
+    internal static IOrderedQueryable<Row> OrderForListing(IQueryable<Row> rows) =>
+        rows.OrderBy(row => row.Member.NormalizedRoom == null)
+            .ThenBy(row => row.Member.NormalizedRoom == null ? 0 : row.Member.NormalizedRoom.Length)
+            .ThenBy(row => row.Member.NormalizedRoom)
+            .ThenBy(row => row.Role == null)
+            .ThenBy(row => row.Role == null ? null : row.Role.NormalizedName)
+            .ThenBy(row => row.Member.NormalizedName)
+            .ThenBy(row => row.Member.Id);
 
     /// <summary>Projeção para o contrato HTTP.</summary>
     internal static IQueryable<EventStaffMemberResponse> Project(IQueryable<Row> rows) =>
@@ -50,9 +66,10 @@ public sealed record EventStaffMemberResponse(
             row.Member.FullName,
             row.Member.Cpf.Value,
             row.Member.RoleId,
-            row.Role.Name,
+            row.Role == null ? null : row.Role.Name,
             row.Member.Room,
             row.Member.Attendance.ToString(),
+            row.Member.IsAllocated,
             row.Member.Notes,
             row.Member.Version));
 

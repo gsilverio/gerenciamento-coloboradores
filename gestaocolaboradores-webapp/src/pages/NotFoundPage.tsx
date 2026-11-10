@@ -7,7 +7,7 @@ export function NotFoundPage() {
       <h1 id="not-found-title" className="text-xl font-semibold">
         Página não encontrada
       </h1>
-      <p className="mt-2 text-sm text-muted">O endereço acessado não existe.</p>
+      <p className="mt-2 text-sm text-muted-foreground">O endereço acessado não existe.</p>
       <Link to="/" className="mt-4 inline-flex min-h-11 items-center font-medium text-brand underline">
         Voltar ao início
       </Link>

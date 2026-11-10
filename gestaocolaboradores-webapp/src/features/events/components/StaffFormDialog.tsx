@@ -13,6 +13,8 @@ import { cpfDigits, formatCpf, maskCpfInput, textOrNull } from '../format'
 import { addStaffMember, updateStaffMember } from '../services/eventsService'
 import type { RoleOption, StaffMember, StaffRoom } from '../types'
 
+const NO_ROLE = '__none'
+
 interface StaffFormDialogProps {
   eventId: string
   roles: RoleOption[]
@@ -62,14 +64,13 @@ function StaffForm({ eventId, roles, rooms, member, onClose, onSaved }: Omit<Sta
   const errors = {
     fullName: draft.fullName.trim() === '' ? 'Informe o nome completo.' : null,
     cpf: cpfDigits(draft.cpf).length !== 11 ? 'Informe os 11 dígitos do CPF.' : null,
-    roleId: draft.roleId === null ? 'Selecione a função.' : null,
   }
   const hasErrors = Object.values(errors).some(Boolean)
   const shown = (message: string | null) => (touched ? message : null)
 
   const save = async (keepOpen: boolean) => {
     setTouched(true)
-    if (hasErrors || busy || draft.roleId === null) return
+    if (hasErrors || busy) return
     setBusy(true)
     setError(null)
     try {
@@ -115,12 +116,12 @@ function StaffForm({ eventId, roles, rooms, member, onClose, onSaved }: Omit<Sta
           </p>
         )}
         {roles.length === 0 && (
-          <p role="alert" className="rounded-md border border-warning/40 bg-warning/5 px-3 py-2 text-sm text-warning">
+          <p role="status" className="rounded-md border border-warning/40 bg-warning/5 px-3 py-2 text-sm text-warning">
             Nenhuma função cadastrada.{' '}
             <Link to="/roles" className="font-medium underline">
               Cadastre as funções
             </Link>{' '}
-            antes de alocar colaboradores.
+            para atribuí-las aos colaboradores.
           </p>
         )}
         <div className="grid gap-4 sm:grid-cols-[2fr_1fr]">
@@ -134,13 +135,14 @@ function StaffForm({ eventId, roles, rooms, member, onClose, onSaved }: Omit<Sta
           </FormField>
         </div>
         <div className="grid gap-4 sm:grid-cols-[2fr_1fr]">
-          <FormField id="staff-role" label="Função" required error={shown(errors.roleId)}>
+          <FormField id="staff-role" label="Função" hint={draft.roleId === null ? 'Pode ser atribuída depois.' : undefined}>
             {(control) => (
-              <Select value={draft.roleId ?? ''} disabled={roles.length === 0} onValueChange={(roleId) => update({ roleId })}>
+              <Select value={draft.roleId ?? NO_ROLE} onValueChange={(roleId) => update({ roleId: roleId === NO_ROLE ? null : roleId })}>
                 <SelectTrigger {...control}>
-                  <SelectValue placeholder="Selecione" />
+                  <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
+                  <SelectItem value={NO_ROLE}>Sem função</SelectItem>
                   {roles.map((role) => (
                     <SelectItem key={role.id} value={role.id}>
                       {role.name}
@@ -172,11 +174,11 @@ function StaffForm({ eventId, roles, rooms, member, onClose, onSaved }: Omit<Sta
           {lastSaved ? 'Fechar' : 'Cancelar'}
         </Button>
         {!member && (
-          <Button type="button" variant="outline" disabled={busy || roles.length === 0} onClick={() => void save(true)}>
+          <Button type="button" variant="outline" disabled={busy} onClick={() => void save(true)}>
             Salvar e adicionar outro
           </Button>
         )}
-        <Button type="submit" variant="primary" disabled={busy || roles.length === 0}>
+        <Button type="submit" variant="primary" disabled={busy}>
           {busy ? 'Salvando…' : 'Salvar'}
         </Button>
       </DialogFooter>

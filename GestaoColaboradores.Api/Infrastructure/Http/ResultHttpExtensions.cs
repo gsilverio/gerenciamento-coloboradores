@@ -17,6 +17,16 @@ public static class ResultHttpExtensions
     public static IResult ToNoContentHttpResult(this Result<Unit> result) =>
         result.Match<IResult>(_ => TypedResults.NoContent(), Problem);
 
+    /// <summary>Sucesso → arquivo para download.</summary>
+    public static IResult ToFileHttpResult(this Result<FileDownload> result) =>
+        result.Match<IResult>(file => TypedResults.File(file.Content, file.ContentType, file.FileName), Problem);
+
     private static IResult Problem(string errorMessage, int statusCode) =>
         TypedResults.Problem(detail: errorMessage, statusCode: statusCode);
 }
+
+/// <summary>Arquivo gerado para download.</summary>
+/// <param name="Content">Conteúdo.</param>
+/// <param name="ContentType">Tipo MIME.</param>
+/// <param name="FileName">Nome sugerido para salvar.</param>
+public sealed record FileDownload(byte[] Content, string ContentType, string FileName);

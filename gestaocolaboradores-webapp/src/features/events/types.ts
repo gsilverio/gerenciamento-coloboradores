@@ -1,7 +1,7 @@
 export type AttendanceStatus = 'Pending' | 'Present' | 'Absent'
 
 export const attendanceLabels: Record<AttendanceStatus, string> = {
-  Pending: 'Pendente',
+  Pending: 'Não informado',
   Present: 'Presente',
   Absent: 'Ausente',
 }
@@ -22,6 +22,9 @@ export interface EventSummary {
   presentCount: number
   absentCount: number
   pendingCount: number
+  allocatedCount: number
+  /** Colaboradores sem função (pré-cadastros importados). */
+  withoutRoleCount: number
 }
 
 export interface EventInput {
@@ -47,10 +50,13 @@ export interface StaffMember {
   fullName: string
   /** 11 dígitos, sem máscara. */
   cpf: string
-  roleId: string
-  roleName: string
+  /** Vazio em pré-cadastros importados até a função ser atribuída. */
+  roleId: string | null
+  roleName: string | null
   room: string | null
   attendance: AttendanceStatus
+  /** Alocação confirmada (coluna "Alocado"). */
+  allocated: boolean
   notes: string | null
   version: string
 }
@@ -58,17 +64,35 @@ export interface StaffMember {
 export interface StaffInput {
   fullName: string
   cpf: string
-  roleId: string
+  roleId: string | null
   room: string | null
   notes: string | null
 }
+
+/** Filtro de função: todas, uma função específica ou somente sem função. */
+export type RoleFilter = { kind: 'all' } | { kind: 'role'; id: string } | { kind: 'none' }
 
 /** Filtro de sala: todas, uma sala específica ou somente sem sala. */
 export type RoomFilter = { kind: 'all' } | { kind: 'room'; room: string } | { kind: 'none' }
 
 export interface StaffFilters {
   search: string
-  roleId: string | null
+  role: RoleFilter
   room: RoomFilter
   attendance: AttendanceStatus | null
+  allocated: boolean | null
+}
+
+/** Linha não importada (GET resultado de POST /events/{id}/staff/import). */
+export interface ImportIssue {
+  row: number
+  name: string | null
+  reason: string
+}
+
+export interface ImportResult {
+  imported: number
+  skipped: number
+  invalid: number
+  issues: ImportIssue[]
 }

@@ -9,7 +9,7 @@ import {
   type Row,
 } from "@tanstack/react-table";
 import { cva } from "class-variance-authority";
-import { useDataGrid } from "./data-grid-context";
+import { useDataGrid } from "./data-grid";
 import { cn } from "../libs/utils";
 import { Checkbox } from "../ui/checkbox";
 const headerCellSpacingVariants = cva("", {
@@ -36,7 +36,7 @@ const bodyCellSpacingVariants = cva("", {
   },
 });
 
-function getPinningStyles<TData extends object>(column: Column<TData>): CSSProperties {
+function getPinningStyles<TData>(column: Column<TData>): CSSProperties {
   const isPinned = column.getIsPinned();
 
   return {
@@ -51,14 +51,13 @@ function getPinningStyles<TData extends object>(column: Column<TData>): CSSPrope
 }
 
 function DataGridTableBase({ children }: { children: ReactNode }) {
-  "use no memo";
   const { props, table } = useDataGrid();
 
   return (
     <table
-      data-slot="data-grid-table"
+      data-slot="data-grid-table "
       className={cn(
-        "w-full align-middle caption-bottom text-left rtl:text-right text-ink font-normal text-sm",
+        "w-full align-middle caption-bottom text-left rtl:text-right text-foreground font-normal text-sm",
         !props.tableLayout?.columnsDraggable &&
           "border-separate border-spacing-0",
         props.tableLayout?.width === "fixed" ? "table-fixed" : "table-auto",
@@ -79,7 +78,6 @@ function DataGridTableBase({ children }: { children: ReactNode }) {
 }
 
 function DataGridTableHead({ children }: { children: ReactNode }) {
-  "use no memo";
   const { props } = useDataGrid();
 
   return (
@@ -94,21 +92,20 @@ function DataGridTableHead({ children }: { children: ReactNode }) {
   );
 }
 
-function DataGridTableHeadRow<TData extends object>({
+function DataGridTableHeadRow<TData>({
   children,
   headerGroup,
 }: {
   children: ReactNode;
   headerGroup: HeaderGroup<TData>;
 }) {
-  "use no memo";
-  const { props } = useDataGrid<TData>();
+  const { props } = useDataGrid();
 
   return (
     <tr
       key={headerGroup.id}
       className={cn(
-        "bg-canvas/40",
+        "bg-muted/40",
         props.tableLayout?.headerBorder && "[&>th]:border-b",
         props.tableLayout?.cellBorder && "[&_>:last-child]:border-e-0",
         props.tableLayout?.stripped && "bg-transparent",
@@ -121,7 +118,7 @@ function DataGridTableHeadRow<TData extends object>({
   );
 }
 
-function DataGridTableHeadRowCell<TData extends object>({
+function DataGridTableHeadRowCell<TData>({
   children,
   header,
   dndRef,
@@ -132,8 +129,7 @@ function DataGridTableHeadRowCell<TData extends object>({
   dndRef?: React.Ref<HTMLTableCellElement>;
   dndStyle?: CSSProperties;
 }) {
-  "use no memo";
-  const { props } = useDataGrid<TData>();
+  const { props } = useDataGrid();
 
   const { column } = header;
   const isPinned = column.getIsPinned();
@@ -164,7 +160,7 @@ function DataGridTableHeadRowCell<TData extends object>({
         isLastLeftPinned ? "left" : isFirstRightPinned ? "right" : undefined
       }
       className={cn(
-        "relative h-10 text-left rtl:text-right align-middle font-normal text-ink/80 [&:has([role=checkbox])]:pe-0",
+        "relative h-10 text-left rtl:text-right align-middle font-normal text-foreground [&:has([role=checkbox])]:pe-0",
         headerCellSpacing,
         column.id === "select" && "!px-0",
         props.tableLayout?.cellBorder && "border-e",
@@ -186,36 +182,79 @@ function DataGridTableHeadRowCell<TData extends object>({
   );
 }
 
-function DataGridTableHeadRowCellResize<TData extends object>({
+function DataGridTableHeadRowCellResize<TData>({
   header,
 }: {
   header: Header<TData, unknown>;
 }) {
-  "use no memo";
   const { column } = header;
+  const { table } = useDataGrid();
+
+  /**
+   * Adaptação local (desempenho): o handler padrão do TanStack atualiza o estado a cada movimento e re-renderiza
+   * todas as linhas. Aqui o arraste altera só a largura do <th> (e da tabela) direto no DOM e grava o tamanho
+   * uma única vez ao soltar. Duplo clique continua voltando ao tamanho padrão.
+   */
+  const startResize = (event: React.MouseEvent<HTMLDivElement> | React.TouchEvent<HTMLDivElement>) => {
+    const th = event.currentTarget.closest("th");
+    const tableElement = th?.closest("table");
+    if (!th || !tableElement) return;
+    event.preventDefault();
+    event.stopPropagation();
+
+    const clientX = (e: MouseEvent | TouchEvent) => ("touches" in e ? (e.touches[0]?.clientX ?? 0) : e.clientX);
+    const startX = "touches" in event ? (event.touches[0]?.clientX ?? 0) : event.clientX;
+    const startWidth = th.getBoundingClientRect().width;
+    const startTableWidth = tableElement.getBoundingClientRect().width;
+    const minSize = column.columnDef.minSize ?? 40;
+    const maxSize = column.columnDef.maxSize ?? 1000;
+    let width = startWidth;
+
+    const onMove = (e: MouseEvent | TouchEvent) => {
+      width = Math.min(maxSize, Math.max(minSize, startWidth + clientX(e) - startX));
+      th.style.width = `${width}px`;
+      tableElement.style.width = `${startTableWidth + width - startWidth}px`;
+    };
+    const onEnd = () => {
+      document.removeEventListener("mousemove", onMove);
+      document.removeEventListener("mouseup", onEnd);
+      document.removeEventListener("touchmove", onMove);
+      document.removeEventListener("touchend", onEnd);
+      document.body.style.removeProperty("cursor");
+      document.body.style.removeProperty("user-select");
+      table.setColumnSizing((old) => ({ ...old, [column.id]: Math.round(width) }));
+    };
+
+    document.body.style.cursor = "col-resize";
+    document.body.style.userSelect = "none";
+    document.addEventListener("mousemove", onMove);
+    document.addEventListener("mouseup", onEnd);
+    document.addEventListener("touchmove", onMove, { passive: true });
+    document.addEventListener("touchend", onEnd);
+  };
 
   return (
     <div
-      {...{
-        onDoubleClick: () => column.resetSize(),
-        onMouseDown: header.getResizeHandler(),
-        onTouchStart: header.getResizeHandler(),
-        className: `absolute top-0 h-full w-4 cursor-col-resize
+      role="separator"
+      aria-orientation="vertical"
+      aria-label={`Redimensionar coluna ${column.columnDef.meta?.headerTitle ?? column.id}`}
+      onDoubleClick={() => column.resetSize()}
+      onMouseDown={startResize}
+      onTouchStart={startResize}
+      className={`absolute top-0 h-full w-4 cursor-col-resize
           select-none touch-none
           -end-2 z-20 flex justify-center
-          before:absolute before:w-px before:inset-y-0 before:bg-line before:-translate-x-px`,
-      }}
+          before:absolute before:w-px before:inset-y-0 before:bg-border before:-translate-x-px
+          hover:before:w-0.5 hover:before:bg-primary`}
     />
   );
 }
 
 function DataGridTableRowSpacer() {
-  "use no memo";
   return <tbody aria-hidden="true" className="h-2"></tbody>;
 }
 
 function DataGridTableBody({ children }: { children: ReactNode }) {
-  "use no memo";
   const { props } = useDataGrid();
 
   return (
@@ -233,7 +272,6 @@ function DataGridTableBody({ children }: { children: ReactNode }) {
 }
 
 function DataGridTableBodyRowSkeleton({ children }: { children: ReactNode }) {
-  "use no memo";
   const { table, props } = useDataGrid();
   const hasSelectionColumn = table
     .getVisibleLeafColumns()
@@ -242,14 +280,14 @@ function DataGridTableBodyRowSkeleton({ children }: { children: ReactNode }) {
   return (
     <tr
       className={cn(
-        "hover:bg-canvas/40 data-[state=selected]:bg-canvas/50",
+        "hover:bg-muted/40 data-[state=selected]:bg-muted/50",
         props.onRowClick && "cursor-pointer",
         !props.tableLayout?.stripped &&
           props.tableLayout?.rowBorder &&
-          "border-b border-line [&:not(:last-child)>td]:border-b",
+          "border-b border-border [&:not(:last-child)>td]:border-b",
         props.tableLayout?.cellBorder && "[&_>:last-child]:border-e-0",
         props.tableLayout?.stripped &&
-          "odd:bg-canvas/90 hover:bg-transparent odd:hover:bg-canvas",
+          "odd:bg-muted/90 hover:bg-transparent odd:hover:bg-muted",
         (table.options.enableRowSelection || hasSelectionColumn) &&
           "[&_>:first-child]:relative",
         props.tableClassNames?.bodyRow,
@@ -260,15 +298,14 @@ function DataGridTableBodyRowSkeleton({ children }: { children: ReactNode }) {
   );
 }
 
-function DataGridTableBodyRowSkeletonCell<TData extends object>({
+function DataGridTableBodyRowSkeletonCell<TData>({
   children,
   column,
 }: {
   children: ReactNode;
   column: Column<TData>;
 }) {
-  "use no memo";
-  const { props, table } = useDataGrid<TData>();
+  const { props, table } = useDataGrid();
 
   const isPinned = column.getIsPinned();
 
@@ -309,7 +346,7 @@ function DataGridTableBodyRowSkeletonCell<TData extends object>({
   );
 }
 
-function DataGridTableBodyRow<TData extends object>({
+function DataGridTableBodyRow<TData>({
   children,
   row,
   dndRef,
@@ -320,8 +357,7 @@ function DataGridTableBodyRow<TData extends object>({
   dndRef?: React.Ref<HTMLTableRowElement>;
   dndStyle?: CSSProperties;
 }) {
-  "use no memo";
-  const { props, table } = useDataGrid<TData>();
+  const { props, table } = useDataGrid();
   const hasSelectionColumn = table
     .getVisibleLeafColumns()
     .some((column) => column.id === "select");
@@ -336,18 +372,24 @@ function DataGridTableBodyRow<TData extends object>({
           : undefined
       }
       onClick={() => props.onRowClick && props.onRowClick(row.original)}
+      // Adaptação local: linha clicável também acessível por teclado.
+      tabIndex={props.onRowClick ? 0 : undefined}
+      onKeyDown={(event) => {
+        if (props.onRowClick && event.key === "Enter" && event.target === event.currentTarget) props.onRowClick(row.original);
+      }}
       className={cn(
-        "group hover:bg-canvas/40 data-[state=selected]:bg-canvas/50",
+        "group hover:bg-muted/40 data-[state=selected]:bg-muted/50",
         props.onRowClick && "cursor-pointer",
         !props.tableLayout?.stripped &&
           props.tableLayout?.rowBorder &&
-          "border-b border-line [&:not(:last-child)>td]:border-b",
+          "border-b border-border [&:not(:last-child)>td]:border-b",
         props.tableLayout?.cellBorder && "[&_>:last-child]:border-e-0",
         props.tableLayout?.stripped &&
-          "odd:bg-canvas/90 hover:bg-[#e3e3e3] odd:hover:bg-[#e3e3e3]",
+          "odd:bg-muted/90 hover:bg-[#e3e3e3] odd:hover:bg-[#e3e3e3]",
         (table.options.enableRowSelection || hasSelectionColumn) &&
           "[&_>:first-child]:relative",
         props.tableClassNames?.bodyRow,
+        props.rowClassName?.(row.original),
       )}
     >
       {children}
@@ -355,9 +397,8 @@ function DataGridTableBodyRow<TData extends object>({
   );
 }
 
-function DataGridTableBodyRowExpandded<TData extends object>({ row }: { row: Row<TData> }) {
-  "use no memo";
-  const { props, table } = useDataGrid<TData>();
+function DataGridTableBodyRowExpandded<TData>({ row }: { row: Row<TData> }) {
+  const { props, table } = useDataGrid();
 
   return (
     <tr
@@ -375,7 +416,7 @@ function DataGridTableBodyRowExpandded<TData extends object>({ row }: { row: Row
   );
 }
 
-function DataGridTableBodyRowCell<TData extends object>({
+function DataGridTableBodyRowCell<TData>({
   children,
   cell,
   dndRef,
@@ -386,8 +427,7 @@ function DataGridTableBodyRowCell<TData extends object>({
   dndRef?: React.Ref<HTMLTableCellElement>;
   dndStyle?: CSSProperties;
 }) {
-  "use no memo";
-  const { props } = useDataGrid<TData>();
+  const { props } = useDataGrid();
 
   const { column, row } = cell;
   const isPinned = column.getIsPinned();
@@ -440,7 +480,6 @@ function DataGridTableBodyRowCell<TData extends object>({
 }
 
 function DataGridTableEmpty() {
-  "use no memo";
   const { table, props } = useDataGrid();
   const totalColumns = table.getVisibleFlatColumns().length;
 
@@ -448,23 +487,22 @@ function DataGridTableEmpty() {
     <tr>
       <td
         colSpan={totalColumns}
-        className="text-center text-muted py-6"
+        className="text-center text-muted-foreground py-6"
       >
-        {props.emptyMessage || "Nenhum registro encontrado"}
+        {props.emptyMessage || "No data available"}
       </td>
     </tr>
   );
 }
 
 function DataGridTableLoader() {
-  "use no memo";
   const { props } = useDataGrid();
 
   return (
     <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2">
-      <div className="text-muted bg-white  flex items-center gap-2 px-4 py-2 font-medium leading-none text-sm border shadow-xs rounded-md">
+      <div className="text-muted-foreground bg-card  flex items-center gap-2 px-4 py-2 font-medium leading-none text-sm border shadow-xs rounded-md">
         <svg
-          className="animate-spin -ml-1 h-5 w-5 text-muted"
+          className="animate-spin -ml-1 h-5 w-5 text-muted-foreground"
           xmlns="http://www.w3.org/2000/svg"
           fill="none"
           viewBox="0 0 24 24"
@@ -483,13 +521,13 @@ function DataGridTableLoader() {
             d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"
           ></path>
         </svg>
-        {props.loadingMessage || "Carregando…"}
+        {props.loadingMessage || "Loading..."}
       </div>
     </div>
   );
 }
 
-function DataGridTableRowSelect<TData extends object>({
+function DataGridTableRowSelect<TData>({
   row,
   selected,
   size,
@@ -504,14 +542,13 @@ function DataGridTableRowSelect<TData extends object>({
   onCheckedChange?: (checked: boolean) => void;
   checkboxClassName?: string;
 }) {
-  "use no memo";
   const isSelected = selected ?? row.getIsSelected();
 
   return (
     <>
       <div
         className={cn(
-          "hidden absolute top-0 bottom-0 start-0 w-[2px] bg-brand",
+          "hidden absolute top-0 bottom-0 start-0 w-[2px] bg-primary",
           isSelected && "block",
         )}
       ></div>
@@ -537,7 +574,6 @@ function DataGridTableRowSelect<TData extends object>({
 }
 
 function DataGridTableRowSelectAll({ size }: { size?: "sm" | "md" | "lg" }) {
-  "use no memo";
   const { table, recordCount, isLoading } = useDataGrid();
 
   return (
@@ -555,9 +591,8 @@ function DataGridTableRowSelectAll({ size }: { size?: "sm" | "md" | "lg" }) {
   );
 }
 
-function DataGridTable<TData extends object>() {
-  "use no memo";
-  const { table, isLoading, props } = useDataGrid<TData>();
+function DataGridTable<TData>() {
+  const { table, isLoading, props } = useDataGrid();
   const pagination = table.getState().pagination;
 
   return (
@@ -629,9 +664,9 @@ function DataGridTable<TData extends object>() {
                 <DataGridTableBodyRow row={row} key={index}>
                   {row
                     .getVisibleCells()
-                    .map((cell: Cell<TData, unknown>, colIndex) => {
+                    .map((cell: Cell<TData, unknown>) => {
                       return (
-                        <DataGridTableBodyRowCell cell={cell} key={colIndex}>
+                        <DataGridTableBodyRowCell cell={cell} key={cell.id}>
                           {flexRender(
                             cell.column.columnDef.cell,
                             cell.getContext(),

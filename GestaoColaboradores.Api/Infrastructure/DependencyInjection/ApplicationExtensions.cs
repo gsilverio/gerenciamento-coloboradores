@@ -4,8 +4,11 @@ using GestaoColaboradores.Api.Features.Events.GetEvent;
 using GestaoColaboradores.Api.Features.Events.ListEvents;
 using GestaoColaboradores.Api.Features.Events.UpdateEvent;
 using GestaoColaboradores.Api.Features.EventStaff.AddEventStaffMember;
+using GestaoColaboradores.Api.Features.EventStaff.ExportEventStaff;
+using GestaoColaboradores.Api.Features.EventStaff.ImportEventStaff;
 using GestaoColaboradores.Api.Features.EventStaff.ListEventStaff;
 using GestaoColaboradores.Api.Features.EventStaff.ListEventStaffRooms;
+using GestaoColaboradores.Api.Features.EventStaff.RegisterStaffAllocation;
 using GestaoColaboradores.Api.Features.EventStaff.RegisterStaffAttendance;
 using GestaoColaboradores.Api.Features.EventStaff.RemoveEventStaffMember;
 using GestaoColaboradores.Api.Features.EventStaff.UpdateEventStaffMember;
@@ -36,9 +39,12 @@ internal static class ApplicationExtensions
 
         services.AddScoped<ListEventStaffQueryHandler>();
         services.AddScoped<ListEventStaffRoomsQueryHandler>();
+        services.AddScoped<ImportEventStaffCommandHandler>();
+        services.AddScoped<ExportEventStaffQueryHandler>();
         services.AddScoped<AddEventStaffMemberCommandHandler>();
         services.AddScoped<UpdateEventStaffMemberCommandHandler>();
         services.AddScoped<RegisterStaffAttendanceCommandHandler>();
+        services.AddScoped<RegisterStaffAllocationCommandHandler>();
         services.AddScoped<RemoveEventStaffMemberCommandHandler>();
         return services;
     }

@@ -85,6 +85,9 @@ namespace GestaoColaboradores.Api.Infrastructure.Migrations
                         .HasMaxLength(150)
                         .HasColumnType("TEXT");
 
+                    b.Property<bool>("IsAllocated")
+                        .HasColumnType("INTEGER");
+
                     b.Property<string>("NormalizedName")
                         .IsRequired()
                         .HasMaxLength(150)
@@ -98,7 +101,7 @@ namespace GestaoColaboradores.Api.Infrastructure.Migrations
                         .HasMaxLength(500)
                         .HasColumnType("TEXT");
 
-                    b.Property<Guid>("RoleId")
+                    b.Property<Guid?>("RoleId")
                         .HasColumnType("TEXT");
 
                     b.Property<string>("Room")
@@ -164,6 +167,115 @@ namespace GestaoColaboradores.Api.Infrastructure.Migrations
                         .IsUnique();
 
                     b.ToTable("staff_roles", (string)null);
+
+                    b.HasData(
+                        new
+                        {
+                            Id = new Guid("01a1c200-0000-7000-8000-000000000001"),
+                            CreatedAt = 1309281878016000000L,
+                            Name = "Chefe de sala",
+                            NormalizedName = "CHEFE DE SALA",
+                            UpdatedAt = 1309281878016000000L,
+                            Version = new Guid("01a1c200-0000-7000-8000-000000000001")
+                        },
+                        new
+                        {
+                            Id = new Guid("01a1c200-0000-7000-8000-000000000002"),
+                            CreatedAt = 1309281878016000000L,
+                            Name = "Fiscal de sala",
+                            NormalizedName = "FISCAL DE SALA",
+                            UpdatedAt = 1309281878016000000L,
+                            Version = new Guid("01a1c200-0000-7000-8000-000000000002")
+                        },
+                        new
+                        {
+                            Id = new Guid("01a1c200-0000-7000-8000-000000000003"),
+                            CreatedAt = 1309281878016000000L,
+                            Name = "Fiscal de banheiro",
+                            NormalizedName = "FISCAL DE BANHEIRO",
+                            UpdatedAt = 1309281878016000000L,
+                            Version = new Guid("01a1c200-0000-7000-8000-000000000003")
+                        },
+                        new
+                        {
+                            Id = new Guid("01a1c200-0000-7000-8000-000000000004"),
+                            CreatedAt = 1309281878016000000L,
+                            Description = "Apoio sem sala fixa.",
+                            Name = "Volante",
+                            NormalizedName = "VOLANTE",
+                            UpdatedAt = 1309281878016000000L,
+                            Version = new Guid("01a1c200-0000-7000-8000-000000000004")
+                        },
+                        new
+                        {
+                            Id = new Guid("01a1c200-0000-7000-8000-000000000005"),
+                            CreatedAt = 1309281878016000000L,
+                            Description = "Atendimento especializado.",
+                            Name = "Transcritor",
+                            NormalizedName = "TRANSCRITOR",
+                            UpdatedAt = 1309281878016000000L,
+                            Version = new Guid("01a1c200-0000-7000-8000-000000000005")
+                        },
+                        new
+                        {
+                            Id = new Guid("01a1c200-0000-7000-8000-000000000006"),
+                            CreatedAt = 1309281878016000000L,
+                            Description = "Atendimento especializado.",
+                            Name = "Ledor",
+                            NormalizedName = "LEDOR",
+                            UpdatedAt = 1309281878016000000L,
+                            Version = new Guid("01a1c200-0000-7000-8000-000000000006")
+                        },
+                        new
+                        {
+                            Id = new Guid("01a1c200-0000-7000-8000-000000000007"),
+                            CreatedAt = 1309281878016000000L,
+                            Description = "Atendimento especializado em língua estrangeira.",
+                            Name = "Ledor – Espanhol",
+                            NormalizedName = "LEDOR – ESPANHOL",
+                            UpdatedAt = 1309281878016000000L,
+                            Version = new Guid("01a1c200-0000-7000-8000-000000000007")
+                        },
+                        new
+                        {
+                            Id = new Guid("01a1c200-0000-7000-8000-000000000008"),
+                            CreatedAt = 1309281878016000000L,
+                            Description = "Atendimento especializado em língua estrangeira.",
+                            Name = "Ledor – Inglês",
+                            NormalizedName = "LEDOR – INGLES",
+                            UpdatedAt = 1309281878016000000L,
+                            Version = new Guid("01a1c200-0000-7000-8000-000000000008")
+                        },
+                        new
+                        {
+                            Id = new Guid("01a1c200-0000-7000-8000-000000000009"),
+                            CreatedAt = 1309281878016000000L,
+                            Description = "Atendimento especializado.",
+                            Name = "Ledor/Transcritor",
+                            NormalizedName = "LEDOR/TRANSCRITOR",
+                            UpdatedAt = 1309281878016000000L,
+                            Version = new Guid("01a1c200-0000-7000-8000-000000000009")
+                        },
+                        new
+                        {
+                            Id = new Guid("01a1c200-0000-7000-8000-00000000000a"),
+                            CreatedAt = 1309281878016000000L,
+                            Description = "Atendimento especializado em língua estrangeira.",
+                            Name = "Ledor/Transcritor – Espanhol",
+                            NormalizedName = "LEDOR/TRANSCRITOR – ESPANHOL",
+                            UpdatedAt = 1309281878016000000L,
+                            Version = new Guid("01a1c200-0000-7000-8000-00000000000a")
+                        },
+                        new
+                        {
+                            Id = new Guid("01a1c200-0000-7000-8000-00000000000b"),
+                            CreatedAt = 1309281878016000000L,
+                            Description = "Atendimento especializado em língua estrangeira.",
+                            Name = "Ledor/Transcritor – Inglês",
+                            NormalizedName = "LEDOR/TRANSCRITOR – INGLES",
+                            UpdatedAt = 1309281878016000000L,
+                            Version = new Guid("01a1c200-0000-7000-8000-00000000000b")
+                        });
                 });
 
             modelBuilder.Entity("GestaoColaboradores.Api.Domain.Events.EventStaffMember", b =>
@@ -177,8 +289,7 @@ namespace GestaoColaboradores.Api.Infrastructure.Migrations
                     b.HasOne("GestaoColaboradores.Api.Domain.Roles.StaffRole", null)
                         .WithMany()
                         .HasForeignKey("RoleId")
-                        .OnDelete(DeleteBehavior.Restrict)
-                        .IsRequired();
+                        .OnDelete(DeleteBehavior.Restrict);
                 });
 #pragma warning restore 612, 618
         }

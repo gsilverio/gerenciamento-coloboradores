@@ -15,6 +15,8 @@ namespace GestaoColaboradores.Api.Features.Events.Shared;
 /// <param name="PresentCount">Colaboradores presentes.</param>
 /// <param name="AbsentCount">Colaboradores ausentes.</param>
 /// <param name="PendingCount">Colaboradores sem presença registrada.</param>
+/// <param name="AllocatedCount">Colaboradores com alocação confirmada.</param>
+/// <param name="WithoutRoleCount">Colaboradores sem função atribuída (pré-cadastros).</param>
 public sealed record EventResponse(
     Guid Id,
     string Name,
@@ -25,7 +27,9 @@ public sealed record EventResponse(
     int StaffCount,
     int PresentCount,
     int AbsentCount,
-    int PendingCount)
+    int PendingCount,
+    int AllocatedCount,
+    int WithoutRoleCount)
 {
     /// <summary>Carrega um evento com totais, ou <c>null</c> quando não existe.</summary>
     internal static Task<EventResponse?> FindAsync(AppDbContext dbContext, Guid eventId, CancellationToken cancellationToken) =>
@@ -44,5 +48,7 @@ public sealed record EventResponse(
             staff.Count(s => s.EventId == e.Id),
             staff.Count(s => s.EventId == e.Id && s.Attendance == AttendanceStatus.Present),
             staff.Count(s => s.EventId == e.Id && s.Attendance == AttendanceStatus.Absent),
-            staff.Count(s => s.EventId == e.Id && s.Attendance == AttendanceStatus.Pending)));
+            staff.Count(s => s.EventId == e.Id && s.Attendance == AttendanceStatus.Pending),
+            staff.Count(s => s.EventId == e.Id && s.IsAllocated),
+            staff.Count(s => s.EventId == e.Id && s.RoleId == null)));
 }

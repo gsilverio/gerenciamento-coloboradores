@@ -4,7 +4,7 @@ import * as React from "react";
 import { isValidElement, type ReactNode } from "react";
 import { cva, type VariantProps } from "class-variance-authority";
 import { Check, ChevronDown, ChevronUp } from "lucide-react";
-import * as SelectPrimitive from "@radix-ui/react-select";
+import { Select as SelectPrimitive } from "radix-ui";
 import { cn } from "../libs/utils";
 
 // Create a Context for `indicatorPosition` and `indicator` control
@@ -49,11 +49,11 @@ function SelectValue({
 // Define size variants for SelectTrigger
 const selectTriggerVariants = cva(
   `
-    flex bg-white w-full items-center justify-between outline-none border border-line shadow-xs shadow-black/5 transition-shadow
-    text-ink data-placeholder:text-muted focus-visible:border-focus focus-visible:outline-none focus-visible:ring-[3px]
-    focus-visible:ring-focus/30 disabled:cursor-not-allowed disabled:opacity-50 [&>span]:line-clamp-1
-    aria-invalid:border-danger/60 aria-invalid:ring-danger/10 dark:aria-invalid:border-danger dark:aria-invalid:ring-danger/20
-    [[data-invalid=true]_&]:border-danger/60 [[data-invalid=true]_&]:ring-danger/10  dark:[[data-invalid=true]_&]:border-danger dark:[[data-invalid=true]_&]:ring-danger/20
+    flex bg-background w-full items-center justify-between outline-none border border-input shadow-xs shadow-black/5 transition-shadow 
+    text-foreground data-placeholder:text-muted-foreground focus-visible:border-ring focus-visible:outline-none focus-visible:ring-[3px] 
+    focus-visible:ring-ring/30 disabled:cursor-not-allowed disabled:opacity-50 [&>span]:line-clamp-1 
+    aria-invalid:border-destructive/60 aria-invalid:ring-destructive/10 dark:aria-invalid:border-destructive dark:aria-invalid:ring-destructive/20
+    [[data-invalid=true]_&]:border-destructive/60 [[data-invalid=true]_&]:ring-destructive/10  dark:[[data-invalid=true]_&]:border-destructive dark:[[data-invalid=true]_&]:ring-destructive/20
   `,
   {
     variants: {
@@ -141,7 +141,7 @@ function SelectContent({
       <SelectPrimitive.Content
         data-slot="select-content"
         className={cn(
-          "relative z-50 max-h-96 min-w-[8rem] overflow-hidden rounded-md border border-line bg-white text-ink shadow-md shadow-black/5 data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0 data-[state=closed]:zoom-out-95 data-[state=open]:zoom-in-95 data-[side=bottom]:slide-in-from-top-2 data-[side=left]:slide-in-from-right-2 data-[side=right]:slide-in-from-left-2 data-[side=top]:slide-in-from-bottom-2",
+          "relative z-50 max-h-96 min-w-[8rem] overflow-hidden rounded-md border border-border bg-white text-foreground shadow-md shadow-black/5 data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0 data-[state=closed]:zoom-out-95 data-[state=open]:zoom-in-95 data-[side=bottom]:slide-in-from-top-2 data-[side=left]:slide-in-from-right-2 data-[side=right]:slide-in-from-left-2 data-[side=top]:slide-in-from-bottom-2",
           position === "popper" &&
             "data-[side=bottom]:translate-y-1.5 data-[side=left]:-translate-x-1.5 data-[side=right]:translate-x-1.5 data-[side=top]:-translate-y-1.5",
           className,
@@ -173,7 +173,7 @@ function SelectLabel({
     <SelectPrimitive.Label
       data-slot="select-label"
       className={cn(
-        "py-1.5 ps-8 pe-2 text-xs text-muted font-medium",
+        "py-1.5 ps-8 pe-2 text-xs text-muted-foreground font-medium",
         className,
       )}
       {...props}
@@ -193,7 +193,7 @@ function SelectItem({
     <SelectPrimitive.Item
       data-slot="select-item"
       className={cn(
-        "relative flex w-full cursor-default select-none items-center rounded-sm py-1.5 text-sm outline-hidden text-ink hover:bg-[#e3e3e3] data-disabled:pointer-events-none data-disabled:opacity-50",
+        "relative flex w-full cursor-default select-none items-center rounded-sm py-1.5 text-sm outline-hidden text-foreground hover:bg-[#e3e3e3] data-disabled:pointer-events-none data-disabled:opacity-50",
         indicatorPosition === "left" ? "ps-8 pe-2" : "pe-8 ps-2",
         className,
       )}
@@ -210,7 +210,7 @@ function SelectItem({
             )}
           >
             <SelectPrimitive.ItemIndicator>
-              <Check className="h-4 w-4 text-brand" />
+              <Check className="h-4 w-4 text-primary" />
             </SelectPrimitive.ItemIndicator>
           </span>
         ))}
@@ -248,7 +248,7 @@ function SelectSeparator({
   return (
     <SelectPrimitive.Separator
       data-slot="select-separator"
-      className={cn("-mx-1.5 my-1.5 h-px bg-line", className)}
+      className={cn("-mx-1.5 my-1.5 h-px bg-border", className)}
       {...props}
     />
   );

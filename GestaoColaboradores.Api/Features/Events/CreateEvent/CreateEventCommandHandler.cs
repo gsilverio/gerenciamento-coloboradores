@@ -26,6 +26,6 @@ public sealed class CreateEventCommandHandler(AppDbContext dbContext, TimeProvid
         await dbContext.SaveChangesAsync(cancellationToken);
         logger.LogInformation("Evento {EventId} cadastrado", entity.Id);
 
-        return Result<EventResponse>.Success(new EventResponse(entity.Id, entity.Name, entity.Date, entity.Location, entity.Version, 0, 0, 0, 0, 0));
+        return Result<EventResponse>.Success(new EventResponse(entity.Id, entity.Name, entity.Date, entity.Location, entity.Version, 0, 0, 0, 0, 0, 0, 0));
     }
 }

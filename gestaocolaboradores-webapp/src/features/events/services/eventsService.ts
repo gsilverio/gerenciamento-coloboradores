@@ -1,6 +1,6 @@
 import { http } from '../../../services/http'
 import type { Page } from '../../../types/pagination'
-import type { AttendanceStatus, EventInput, EventSummary, RoleOption, StaffFilters, StaffInput, StaffMember, StaffRoom } from '../types'
+import type { AttendanceStatus, EventInput, EventSummary, ImportResult, RoleOption, StaffFilters, StaffInput, StaffMember, StaffRoom } from '../types'
 
 export interface PageRequest {
   page: number
@@ -59,10 +59,12 @@ export async function listStaff(eventId: string, filters: StaffFilters, paginati
   const params = {
     ...pagination,
     search: filters.search.trim() || undefined,
-    roleId: filters.roleId ?? undefined,
+    roleId: filters.role.kind === 'role' ? filters.role.id : undefined,
+    withoutRole: filters.role.kind === 'none' ? true : undefined,
     room: filters.room.kind === 'room' ? filters.room.room : undefined,
     withoutRoom: filters.room.kind === 'none' ? true : undefined,
     attendance: filters.attendance ?? undefined,
+    allocated: filters.allocated ?? undefined,
   }
   return (await http.get<Page<StaffMember>>(`/events/${eventId}/staff`, { params, signal })).data
 }
@@ -77,6 +79,36 @@ export async function updateStaffMember(eventId: string, memberId: string, input
 
 export async function registerAttendance(eventId: string, memberId: string, attendance: AttendanceStatus, expectedVersion: string): Promise<StaffMember> {
   return (await http.put<StaffMember>(`/events/${eventId}/staff/${memberId}/attendance`, { attendance, expectedVersion })).data
+}
+
+export async function registerAllocation(eventId: string, memberId: string, allocated: boolean, expectedVersion: string): Promise<StaffMember> {
+  return (await http.put<StaffMember>(`/events/${eventId}/staff/${memberId}/allocation`, { allocated, expectedVersion })).data
+}
+
+/** Todos os colaboradores do evento com os filtros atuais (visualização por função), em páginas de 100. */
+export async function listAllStaff(eventId: string, filters: StaffFilters, signal: AbortSignal): Promise<StaffMember[]> {
+  const members: StaffMember[] = []
+  for (let page = 1; ; page++) {
+    const result = await listStaff(eventId, filters, { page, pageSize: 100 }, signal)
+    members.push(...result.items)
+    if (!result.hasNextPage) return members
+  }
+}
+
+/** Envia planilha .xlsx/.csv (coluna A = nome, B = CPF) para pré-cadastro sem função. */
+export async function importStaff(eventId: string, file: File): Promise<ImportResult> {
+  const form = new FormData()
+  form.append('file', file)
+  return (await http.post<ImportResult>(`/events/${eventId}/staff/import`, form, { timeout: 60_000 })).data
+}
+
+/** Baixa a planilha completa do evento; o nome vem do cabeçalho Content-Disposition. */
+export async function exportStaff(eventId: string): Promise<{ blob: Blob; fileName: string }> {
+  const response = await http.get<Blob>(`/events/${eventId}/staff/export`, { responseType: 'blob', timeout: 60_000 })
+  const disposition = String(response.headers['content-disposition'] ?? '')
+  const match = /filename\*=UTF-8''([^;]+)|filename="?([^";]+)"?/i.exec(disposition)
+  const fileName = decodeURIComponent(match?.[1] ?? match?.[2] ?? 'colaboradores.xlsx')
+  return { blob: response.data, fileName }
 }
 
 export async function removeStaffMember(eventId: string, memberId: string): Promise<void> {

@@ -1,4 +1,5 @@
-import { Check, X } from 'lucide-react'
+import { CircleCheck, CircleDashed, CircleX, type LucideIcon } from 'lucide-react'
+import { Select, SelectContent, SelectItem, SelectTrigger } from '../../../components/ui/select'
 import type { AttendanceStatus } from '../types'
 
 interface AttendanceControlProps {
@@ -8,35 +9,72 @@ interface AttendanceControlProps {
   onChange: (value: AttendanceStatus) => void
 }
 
-/**
- * Marcação rápida de presença na grade: "Presente" e "Ausente" como botões alternáveis;
- * clicar no estado ativo volta para "Pendente".
- */
+interface AttendanceStyle {
+  label: string
+  icon: LucideIcon
+  /** Aparência do seletor fechado. */
+  trigger: string
+  /** Cor do ícone nas opções. */
+  iconClass: string
+}
+
+/** Estilo por valor: "não informado" é neutro e tracejado; presença e falta têm cor própria (sempre com ícone e texto). */
+const styles: Record<AttendanceStatus, AttendanceStyle> = {
+  Pending: {
+    label: 'Não informado',
+    icon: CircleDashed,
+    trigger: 'border-dashed border-line bg-white text-muted-foreground hover:border-muted-foreground',
+    iconClass: 'text-muted-foreground',
+  },
+  Present: {
+    label: 'Presente',
+    icon: CircleCheck,
+    trigger: 'border-success/40 bg-success/10 text-success hover:bg-success/15',
+    iconClass: 'text-success',
+  },
+  Absent: {
+    label: 'Ausente',
+    icon: CircleX,
+    trigger: 'border-danger/40 bg-danger/10 text-danger hover:bg-danger/15',
+    iconClass: 'text-danger',
+  },
+}
+
+const order: AttendanceStatus[] = ['Pending', 'Present', 'Absent']
+
+/** Seletor de presença com ícone e estilo por estado; salva ao escolher. */
 export function AttendanceControl({ name, value, busy, onChange }: AttendanceControlProps) {
-  const toggle = (target: AttendanceStatus) => onChange(value === target ? 'Pending' : target)
-  const base = 'inline-flex h-8 items-center gap-1 px-2.5 text-xs font-medium transition-colors disabled:opacity-60'
+  const current = styles[value]
+  const Icon = current.icon
   return (
-    <div role="group" aria-label={`Presença de ${name}`} className="inline-flex overflow-hidden rounded-md border border-line" onClick={(e) => e.stopPropagation()}>
-      <button
-        type="button"
-        aria-pressed={value === 'Present'}
-        disabled={busy}
-        onClick={() => toggle('Present')}
-        className={`${base} ${value === 'Present' ? 'bg-success text-white' : 'bg-white text-muted hover:bg-soft'}`}
-      >
-        <Check aria-hidden="true" className="size-3.5" />
-        Presente
-      </button>
-      <button
-        type="button"
-        aria-pressed={value === 'Absent'}
-        disabled={busy}
-        onClick={() => toggle('Absent')}
-        className={`${base} border-l border-line ${value === 'Absent' ? 'bg-danger text-white' : 'bg-white text-muted hover:bg-soft'}`}
-      >
-        <X aria-hidden="true" className="size-3.5" />
-        Ausente
-      </button>
+    // Impede que o clique/teclado chegue à linha ou ao cartão (que têm ações próprias).
+    <div className="flex w-full justify-center" onClick={(e) => e.stopPropagation()} onKeyDown={(e) => e.stopPropagation()}>
+      <Select value={value} disabled={busy} onValueChange={(next) => next !== value && onChange(next as AttendanceStatus)}>
+        <SelectTrigger
+          size="sm"
+          aria-label={`Presença de ${name}: ${current.label}`}
+          className={`h-8 w-full min-w-0 max-w-40 gap-1 rounded-full border px-2.5 text-xs font-medium shadow-none ${current.trigger}`}
+        >
+          <div className="flex min-w-0 items-center gap-1.5">
+            <Icon aria-hidden="true" className="size-4 shrink-0" />
+            <span className="truncate">{current.label}</span>
+          </div>
+        </SelectTrigger>
+        <SelectContent>
+          {order.map((option) => {
+            const style = styles[option]
+            const OptionIcon = style.icon
+            return (
+              <SelectItem key={option} value={option}>
+                <div className="flex items-center gap-2">
+                  <OptionIcon aria-hidden="true" className={`size-4 ${style.iconClass}`} />
+                  {style.label}
+                </div>
+              </SelectItem>
+            )
+          })}
+        </SelectContent>
+      </Select>
     </div>
   )
 }

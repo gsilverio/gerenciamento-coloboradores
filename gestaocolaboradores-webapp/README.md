@@ -17,7 +17,7 @@ npm run lint    # oxlint (inclui rules-of-hooks)
 
 ## API
 
-Em desenvolvimento, `/api` é encaminhado pelo proxy do Vite para `http://localhost:5080` (perfil `http` da API). Para outra origem, defina `VITE_API_BASE_URL` (ver `.env.example`); nunca coloque segredos em variáveis `VITE_*`.
+Em desenvolvimento, `/api` é encaminhado pelo proxy do Vite para `http://localhost:5080` (perfil `http` da API); defina `API_PROXY_TARGET` para usar outra instância. Para outra origem, defina `VITE_API_BASE_URL` (ver `.env.example`); nunca coloque segredos em variáveis `VITE_*`.
 
 ## Estrutura
 

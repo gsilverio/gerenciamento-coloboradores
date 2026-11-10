@@ -26,6 +26,28 @@ public sealed class RolesTests(ApiFixture fixture)
     }
 
     [Fact]
+    public async Task Initial_catalog_from_spreadsheet_is_seeded_by_migration()
+    {
+        using var client = fixture.Api.CreateClient();
+
+        var page = await client.GetFromJsonAsync<JsonElement>("/api/v1/roles?pageSize=100");
+        var names = page.GetProperty("items").EnumerateArray().Select(r => r.GetProperty("name").GetString()).ToHashSet();
+
+        string[] expected =
+        [
+            "Chefe de sala", "Fiscal de sala", "Fiscal de banheiro", "Volante", "Transcritor", "Ledor",
+            "Ledor – Espanhol", "Ledor – Inglês", "Ledor/Transcritor", "Ledor/Transcritor – Espanhol", "Ledor/Transcritor – Inglês",
+        ];
+        Assert.All(expected, name => Assert.Contains(name, names));
+
+        // Função semeada é editável como qualquer outra (versão inicial fixa aceita como expectedVersion).
+        var seeded = page.GetProperty("items").EnumerateArray().First(r => r.GetProperty("name").GetString() == "Volante");
+        var update = await client.PutAsJsonAsync($"/api/v1/roles/{seeded.Id()}",
+            new { name = "Volante", description = "Apoio sem sala fixa.", expectedVersion = seeded.GetProperty("version").GetGuid() });
+        Assert.Equal(HttpStatusCode.OK, update.StatusCode);
+    }
+
+    [Fact]
     public async Task Duplicate_name_ignoring_accents_and_case_returns_409()
     {
         using var client = fixture.Api.CreateClient();

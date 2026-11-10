@@ -31,7 +31,7 @@ function NavItem({ to, icon, label }: { to: string; icon: ReactNode; label: stri
     <NavLink
       to={to}
       className={({ isActive }) =>
-        `inline-flex min-h-10 items-center gap-2 rounded-md px-3 text-sm ${isActive ? 'bg-soft font-medium text-brand-strong' : 'text-muted hover:bg-canvas'}`
+        `inline-flex min-h-10 items-center gap-2 rounded-md px-3 text-sm ${isActive ? 'bg-soft font-medium text-brand-strong' : 'text-muted-foreground hover:bg-canvas'}`
       }
     >
       {icon}

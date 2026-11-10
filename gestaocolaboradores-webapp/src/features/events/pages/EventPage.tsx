@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { ArrowLeft, Pencil, Trash2 } from 'lucide-react'
+import { ArrowLeft, CalendarDays, CircleCheck, CircleDashed, CircleX, DoorOpen, MapPin, Pencil, Trash2, UserCheck, UserX, Users, type LucideIcon } from 'lucide-react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { ConfirmDialog } from '../../../components/ConfirmDialog'
 import { ErrorAlert } from '../../../components/ErrorAlert'
@@ -40,33 +40,43 @@ export function EventPage() {
   return (
     <div className="flex flex-col gap-4">
       <BackLink />
-      <header className="flex flex-wrap items-start justify-between gap-3">
-        <div className="min-w-0">
-          {summary ? (
-            <>
-              <h1 className="text-xl font-semibold">{summary.name}</h1>
-              <p className="text-sm text-muted">
-                {formatDate(summary.date)}
-                {summary.location && ` · ${summary.location}`}
-              </p>
-            </>
-          ) : (
-            <Skeleton className="h-12 w-72" />
-          )}
-        </div>
-        {summary && (
-          <div className="flex gap-2">
-            <Button type="button" variant="outline" onClick={() => setEditOpen(true)}>
-              <Pencil /> Editar
-            </Button>
-            <Button type="button" variant="outline" className="text-danger" onClick={() => setDeleteOpen(true)}>
-              <Trash2 /> Excluir
-            </Button>
+      <section className="overflow-hidden rounded-xl border border-line bg-surface shadow-xs">
+        <header className="flex flex-wrap items-start justify-between gap-4 px-5 py-4">
+          <div className="min-w-0">
+            <p className="text-xs font-semibold uppercase tracking-wide text-primary">Evento</p>
+            {summary ? (
+              <>
+                <h1 className="mt-0.5 text-2xl font-semibold text-ink">{summary.name}</h1>
+                <p className="mt-1 flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-muted-foreground">
+                  <span className="inline-flex items-center gap-1.5">
+                    <CalendarDays aria-hidden="true" className="size-4" />
+                    {formatDate(summary.date)}
+                  </span>
+                  {summary.location && (
+                    <span className="inline-flex items-center gap-1.5">
+                      <MapPin aria-hidden="true" className="size-4" />
+                      {summary.location}
+                    </span>
+                  )}
+                </p>
+              </>
+            ) : (
+              <Skeleton className="mt-1 h-12 w-72" />
+            )}
           </div>
-        )}
-      </header>
-
-      {summary && <SummaryBar summary={summary} />}
+          {summary && (
+            <div className="flex gap-2">
+              <Button type="button" variant="light" size="md" onClick={() => setEditOpen(true)}>
+                <Pencil /> Editar
+              </Button>
+              <Button type="button" variant="ghost" size="md" className="text-danger hover:bg-danger/10 hover:text-danger" onClick={() => setDeleteOpen(true)}>
+                <Trash2 /> Excluir
+              </Button>
+            </div>
+          )}
+        </header>
+        {summary && <EventSummaryPanel summary={summary} />}
+      </section>
 
       {roles.status === 'error' && <ErrorAlert error={roles.error} onRetry={roles.reload} />}
       {rooms.status === 'error' && <ErrorAlert error={rooms.error} onRetry={rooms.reload} />}
@@ -102,28 +112,60 @@ export function EventPage() {
 
 function BackLink() {
   return (
-    <Link to="/events" className="inline-flex min-h-9 w-fit items-center gap-1 text-sm text-muted hover:text-ink">
+    <Link to="/events" className="inline-flex min-h-9 w-fit items-center gap-1 text-sm text-muted-foreground hover:text-ink">
       <ArrowLeft aria-hidden="true" className="size-4" /> Eventos
     </Link>
   )
 }
 
-function SummaryBar({ summary }: { summary: EventSummary }) {
-  const items = [
-    { label: 'Colaboradores', value: summary.staffCount, className: 'text-ink' },
-    { label: 'Presentes', value: summary.presentCount, className: 'text-success' },
-    { label: 'Ausentes', value: summary.absentCount, className: 'text-danger' },
-    { label: 'Pendentes', value: summary.pendingCount, className: 'text-warning' },
-    { label: 'Salas', value: summary.roomCount, className: 'text-ink' },
+function EventSummaryPanel({ summary }: { summary: EventSummary }) {
+  const total = summary.staffCount
+  const percent = (value: number) => (total > 0 ? (value / total) * 100 : 0)
+  const presentPercent = Math.round(percent(summary.presentCount))
+  const stats: { label: string; value: number; icon: LucideIcon; tone: string }[] = [
+    { label: 'Colaboradores', value: summary.staffCount, icon: Users, tone: 'bg-primary/10 text-primary' },
+    { label: 'Presentes', value: summary.presentCount, icon: CircleCheck, tone: 'bg-success/10 text-success' },
+    { label: 'Ausentes', value: summary.absentCount, icon: CircleX, tone: 'bg-danger/10 text-danger' },
+    { label: 'Não informados', value: summary.pendingCount, icon: CircleDashed, tone: 'bg-muted text-muted-foreground' },
+    { label: 'Alocados', value: summary.allocatedCount, icon: UserCheck, tone: 'bg-success/10 text-success' },
+    { label: 'Sem função', value: summary.withoutRoleCount, icon: UserX, tone: summary.withoutRoleCount > 0 ? 'bg-warning/10 text-warning' : 'bg-muted text-muted-foreground' },
+    { label: 'Salas', value: summary.roomCount, icon: DoorOpen, tone: 'bg-muted text-muted-foreground' },
   ]
+
   return (
-    <dl className="grid grid-cols-2 divide-line overflow-hidden rounded-lg border border-line bg-surface sm:grid-cols-5 sm:divide-x">
-      {items.map((item) => (
-        <div key={item.label} className="flex items-baseline justify-between gap-2 px-4 py-2.5 sm:flex-col sm:items-start sm:gap-0">
-          <dt className="text-xs text-muted">{item.label}</dt>
-          <dd className={`text-lg font-semibold tabular-nums ${item.className}`}>{item.value}</dd>
+    <div className="border-t border-line bg-canvas/60 px-5 py-4">
+      <div className="mb-4">
+        <div className="mb-1.5 flex flex-wrap items-baseline justify-between gap-2 text-xs">
+          <span className="font-medium text-ink">Presença</span>
+          <span className="tabular-nums text-muted-foreground">
+            {summary.presentCount} de {total} presentes ({presentPercent}%)
+          </span>
         </div>
-      ))}
-    </dl>
+        <div
+          className="flex h-2 overflow-hidden rounded-full bg-muted"
+          role="img"
+          aria-label={`${summary.presentCount} presentes, ${summary.absentCount} ausentes e ${summary.pendingCount} não informados de ${total}`}
+        >
+          <div className="bg-success" style={{ width: `${percent(summary.presentCount)}%` }} />
+          <div className="bg-danger" style={{ width: `${percent(summary.absentCount)}%` }} />
+        </div>
+      </div>
+      <dl className="grid grid-cols-2 gap-3 sm:grid-cols-4 xl:grid-cols-7">
+        {stats.map((stat) => {
+          const Icon = stat.icon
+          return (
+            <div key={stat.label} className="flex items-center gap-3 rounded-lg border border-line bg-surface px-3 py-2.5">
+              <span className={`flex size-9 shrink-0 items-center justify-center rounded-lg ${stat.tone}`}>
+                <Icon aria-hidden="true" className="size-4" />
+              </span>
+              <div className="min-w-0">
+                <dt className="truncate text-xs text-muted-foreground">{stat.label}</dt>
+                <dd className="text-lg font-semibold leading-tight tabular-nums text-ink">{stat.value}</dd>
+              </div>
+            </div>
+          )
+        })}
+      </dl>
+    </div>
   )
 }

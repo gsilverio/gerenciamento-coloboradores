@@ -8,8 +8,8 @@ export default defineConfig({
   server: {
     port: 5173,
     proxy: {
-      // API local (GestaoColaboradores.Api, perfil http do launchSettings).
-      '/api': 'http://localhost:5080',
+      // API local (GestaoColaboradores.Api, perfil http do launchSettings). API_PROXY_TARGET permite apontar outra instância.
+      '/api': process.env.API_PROXY_TARGET ?? 'http://localhost:5080',
     },
   },
 })
