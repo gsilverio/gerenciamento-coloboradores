@@ -11,7 +11,7 @@ public sealed class EventStaffTests(ApiFixture fixture)
     [Fact]
     public async Task Add_staff_member_with_masked_cpf_stores_digits_room_and_pending_attendance()
     {
-        using var client = fixture.Api.CreateClient();
+        using var client = fixture.CreateClient();
         var eventId = (await TestData.CreateEventAsync(client)).Id();
         var role = await TestData.CreateRoleAsync(client, "Ledor – Espanhol");
         var cpf = TestData.NewCpf();
@@ -46,7 +46,7 @@ public sealed class EventStaffTests(ApiFixture fixture)
     [InlineData("1234", "CPF deve conter 11 dígitos.")]
     public async Task Invalid_cpf_returns_400(string cpf, string message)
     {
-        using var client = fixture.Api.CreateClient();
+        using var client = fixture.CreateClient();
         var eventId = (await TestData.CreateEventAsync(client)).Id();
         var role = await TestData.CreateRoleAsync(client);
 
@@ -59,7 +59,7 @@ public sealed class EventStaffTests(ApiFixture fixture)
     [Fact]
     public async Task Same_cpf_twice_in_event_returns_409_but_is_allowed_in_another_event()
     {
-        using var client = fixture.Api.CreateClient();
+        using var client = fixture.CreateClient();
         var eventId = (await TestData.CreateEventAsync(client)).Id();
         var otherEventId = (await TestData.CreateEventAsync(client)).Id();
         var roleId = (await TestData.CreateRoleAsync(client)).Id();
@@ -78,7 +78,7 @@ public sealed class EventStaffTests(ApiFixture fixture)
     [InlineData("""{"fullName":"Pessoa Fictícia","cpf":"CPF","roleId":"0195f0d4-0000-7000-8000-000000000000"}""")]
     public async Task Empty_or_unknown_role_is_rejected(string json)
     {
-        using var client = fixture.Api.CreateClient();
+        using var client = fixture.CreateClient();
         var eventId = (await TestData.CreateEventAsync(client)).Id();
         using var content = new StringContent(json.Replace("CPF", TestData.NewCpf()), Encoding.UTF8, "application/json");
 
@@ -92,7 +92,7 @@ public sealed class EventStaffTests(ApiFixture fixture)
     [Fact]
     public async Task Member_without_role_is_accepted_listed_last_and_filterable()
     {
-        using var client = fixture.Api.CreateClient();
+        using var client = fixture.CreateClient();
         var eventId = (await TestData.CreateEventAsync(client)).Id();
         var roleId = (await TestData.CreateRoleAsync(client)).Id();
         await TestData.AddStaffAsync(client, eventId, new { fullName = "Ana Sem Função", cpf = TestData.NewCpf() });
@@ -111,7 +111,7 @@ public sealed class EventStaffTests(ApiFixture fixture)
     [Fact]
     public async Task Numeric_attendance_is_rejected()
     {
-        using var client = fixture.Api.CreateClient();
+        using var client = fixture.CreateClient();
         var eventId = (await TestData.CreateEventAsync(client)).Id();
         var member = await (await TestData.AddStaffAsync(client, eventId, new { fullName = "Pessoa Fictícia", cpf = TestData.NewCpf(), roleId = (await TestData.CreateRoleAsync(client)).Id() }))
             .Content.ReadFromJsonAsync<JsonElement>();
@@ -125,7 +125,7 @@ public sealed class EventStaffTests(ApiFixture fixture)
     [Fact]
     public async Task List_filters_and_orders_by_room_then_role_then_name()
     {
-        using var client = fixture.Api.CreateClient();
+        using var client = fixture.CreateClient();
         var eventId = (await TestData.CreateEventAsync(client)).Id();
         var chief = (await TestData.CreateRoleAsync(client, "A Chefe")).Id();
         var proctor = (await TestData.CreateRoleAsync(client, "B Fiscal")).Id();
@@ -155,7 +155,7 @@ public sealed class EventStaffTests(ApiFixture fixture)
     [Fact]
     public async Task Search_by_full_cpf_finds_member()
     {
-        using var client = fixture.Api.CreateClient();
+        using var client = fixture.CreateClient();
         var eventId = (await TestData.CreateEventAsync(client)).Id();
         var roleId = (await TestData.CreateRoleAsync(client)).Id();
         var cpf = TestData.NewCpf();
@@ -170,7 +170,7 @@ public sealed class EventStaffTests(ApiFixture fixture)
     [Fact]
     public async Task Attendance_updates_summary_and_rejects_stale_version()
     {
-        using var client = fixture.Api.CreateClient();
+        using var client = fixture.CreateClient();
         var eventId = (await TestData.CreateEventAsync(client)).Id();
         var member = await (await TestData.AddStaffAsync(client, eventId, new { fullName = "Pessoa Fictícia", cpf = TestData.NewCpf(), roleId = (await TestData.CreateRoleAsync(client)).Id() }))
             .Content.ReadFromJsonAsync<JsonElement>();
@@ -193,7 +193,7 @@ public sealed class EventStaffTests(ApiFixture fixture)
     [Fact]
     public async Task Allocation_toggles_independently_of_attendance_and_updates_summary_and_filter()
     {
-        using var client = fixture.Api.CreateClient();
+        using var client = fixture.CreateClient();
         var eventId = (await TestData.CreateEventAsync(client)).Id();
         var roleId = (await TestData.CreateRoleAsync(client)).Id();
         var member = await (await TestData.AddStaffAsync(client, eventId, new { fullName = "Pessoa Alocada", cpf = TestData.NewCpf(), roleId }))
@@ -221,7 +221,7 @@ public sealed class EventStaffTests(ApiFixture fixture)
     [Fact]
     public async Task Update_changes_role_and_room_and_keeps_attendance()
     {
-        using var client = fixture.Api.CreateClient();
+        using var client = fixture.CreateClient();
         var eventId = (await TestData.CreateEventAsync(client)).Id();
         var floater = (await TestData.CreateRoleAsync(client, "Volante")).Id();
         var proctor = await TestData.CreateRoleAsync(client, "Fiscal de sala");
@@ -252,7 +252,7 @@ public sealed class EventStaffTests(ApiFixture fixture)
     [Fact]
     public async Task Remove_deletes_the_assignment()
     {
-        using var client = fixture.Api.CreateClient();
+        using var client = fixture.CreateClient();
         var eventId = (await TestData.CreateEventAsync(client)).Id();
         var member = await (await TestData.AddStaffAsync(client, eventId, new { fullName = "Pessoa Fictícia", cpf = TestData.NewCpf(), roleId = (await TestData.CreateRoleAsync(client)).Id() }))
             .Content.ReadFromJsonAsync<JsonElement>();

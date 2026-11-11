@@ -5,13 +5,28 @@ using Microsoft.Extensions.DependencyInjection;
 
 namespace GestaoColaboradores.Api.IntegrationTests;
 
-/// <summary>Host da API apontando para o banco de teste; migrations são aplicadas na subida.</summary>
-public sealed class ApiFactory(string connectionString) : WebApplicationFactory<Program>
+/// <summary>
+/// Host da API apontando para o banco de teste; migrations são aplicadas na subida.
+/// Chaves do Data Protection ficam em diretório temporário próprio, e os limites de requisição são altos
+/// para não interferir nos testes funcionais (testes de segurança passam limites próprios em <paramref name="settings"/>).
+/// </summary>
+public sealed class ApiFactory(string connectionString, string keysPath, IReadOnlyDictionary<string, string?>? settings = null)
+    : WebApplicationFactory<Program>
 {
+    /// <summary>Chave de provisionamento usada pelos testes.</summary>
+    public const string ProvisioningKey = "chave-de-provisionamento-dos-testes-0123456789";
+
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {
         builder.UseEnvironment("Testing");
         builder.UseSetting("Persistence:ConnectionString", connectionString);
+        builder.UseSetting("Authentication:KeysPath", keysPath);
+        builder.UseSetting("Provisioning:Key", ProvisioningKey);
+        builder.UseSetting("ApiDocumentation:Enabled", "true");
+        builder.UseSetting("Security:RateLimiting:AuthPermitLimit", "100000");
+        builder.UseSetting("Security:RateLimiting:GlobalPermitLimit", "100000");
+        foreach (var (key, value) in settings ?? new Dictionary<string, string?>())
+            builder.UseSetting(key, value);
         builder.ConfigureTestServices(services => services.AddSingleton<TimeProvider>(new FixedTimeProvider()));
     }
 }

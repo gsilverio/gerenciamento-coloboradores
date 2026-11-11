@@ -21,7 +21,36 @@ Regras de arquitetura: [backend](.codex/arquitetura-backend.md) e [frontend](.co
 
 O banco SQLite local (`App_Data/`) é preservado entre execuções; mudanças de esquema chegam por migrations novas aplicadas na inicialização.
 
-Sem autenticação nesta etapa.
+## Autenticação
+
+ASP.NET Core Identity com bearer token nativo, sem papéis (todo usuário ativo tem acesso total). Detalhes em [`.codex/arquitetura-backend.md` §20](.codex/arquitetura-backend.md).
+
+- **Access token** (15 min) no corpo do login e em `Authorization: Bearer`; o frontend o guarda só em memória.
+- **Refresh token** (7 dias) apenas no cookie `__Secure-gc.refresh` (`HttpOnly`, `Secure`, `SameSite=Strict`, caminho `/api/v1/auth`), renovado a cada uso. Logout, troca de senha e desativação revogam todas as sessões do usuário.
+- Proteções: bloqueio após 5 senhas erradas (15 min), resposta única para qualquer falha de login, rate limiting por IP, senha mínima de 12 caracteres sem senhas comuns, troca obrigatória da senha inicial, cabeçalhos de segurança e CSP no build do frontend.
+- Sem cadastro público nem recuperação de senha.
+
+### Criar usuário (somente o desenvolvedor)
+
+1. Defina `Provisioning:Key` com um segredo de 32+ caracteres: `appsettings.Development.json` local ou variável `Provisioning__Key` em produção. Sem chave, o endpoint responde 404.
+2. No Swagger, **Authorize → ProvisioningKey** com a chave e chame `POST /api/v1/users` com `email`, `displayName` e `initialPassword`.
+3. Entregue a senha inicial à pessoa; no primeiro acesso ela é obrigada a trocá-la.
+
+Desativar um usuário (encerra as sessões; o access token já emitido expira em até 15 min):
+
+```sql
+UPDATE users SET "IsActive" = 0, "SecurityStamp" = lower(hex(randomblob(16))) WHERE "NormalizedEmail" = upper('pessoa@exemplo.com');
+```
+
+Desbloquear antes dos 15 min: `UPDATE users SET "LockoutEnd" = NULL, "AccessFailedCount" = 0 WHERE ...`.
+
+### Produção
+
+- `Provisioning__Key`: só quando for criar usuários; deixe vazia no restante do tempo.
+- `ApiDocumentation__Enabled`: Swagger fica desligado fora de Development; ligue temporariamente para provisionar.
+- `Authentication__KeysPath`: diretório persistente (volume) para as chaves que assinam os tokens; perder o diretório encerra todas as sessões.
+- `Security__KnownProxies__0` / `Security__KnownNetworks__0`: IP/rede do proxy ou túnel, para o rate limiting enxergar o IP real.
+- `AllowedHosts`: restrinja ao domínio publicado.
 
 ## Executar localmente
 
@@ -32,7 +61,7 @@ Sem autenticação nesta etapa.
    ```
 
    Swagger UI: http://localhost:5080/swagger · Saúde: `/health/live`, `/health/ready`.
-   Opcional: copie `appsettings.Development.example.json` para `appsettings.Development.json` (ignorado pelo Git) para configurar CORS de acesso direto.
+   Copie `appsettings.Development.example.json` para `appsettings.Development.json` (ignorado pelo Git), troque `Provisioning:Key` por um segredo próprio e crie seu usuário (ver Autenticação).
 
 2. Frontend: ver [README do webapp](gestaocolaboradores-webapp/README.md) (`npm ci` e `npm run dev`, proxy para a API).
 

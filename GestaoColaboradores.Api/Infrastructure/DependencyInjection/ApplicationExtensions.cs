@@ -1,3 +1,8 @@
+using GestaoColaboradores.Api.Features.Auth.ChangePassword;
+using GestaoColaboradores.Api.Features.Auth.GetCurrentUser;
+using GestaoColaboradores.Api.Features.Auth.Login;
+using GestaoColaboradores.Api.Features.Auth.Logout;
+using GestaoColaboradores.Api.Features.Auth.RefreshSession;
 using GestaoColaboradores.Api.Features.Events.CreateEvent;
 using GestaoColaboradores.Api.Features.Events.DeleteEvent;
 using GestaoColaboradores.Api.Features.Events.GetEvent;
@@ -16,6 +21,7 @@ using GestaoColaboradores.Api.Features.Roles.CreateRole;
 using GestaoColaboradores.Api.Features.Roles.DeleteRole;
 using GestaoColaboradores.Api.Features.Roles.ListRoles;
 using GestaoColaboradores.Api.Features.Roles.UpdateRole;
+using GestaoColaboradores.Api.Features.Users.CreateUser;
 
 namespace GestaoColaboradores.Api.Infrastructure.DependencyInjection;
 
@@ -25,6 +31,13 @@ internal static class ApplicationExtensions
     internal static IServiceCollection AddApplication(this IServiceCollection services)
     {
         services.AddSingleton(TimeProvider.System);
+
+        services.AddScoped<LoginCommandHandler>();
+        services.AddScoped<RefreshSessionCommandHandler>();
+        services.AddScoped<LogoutCommandHandler>();
+        services.AddScoped<GetCurrentUserQueryHandler>();
+        services.AddScoped<ChangePasswordCommandHandler>();
+        services.AddScoped<CreateUserCommandHandler>();
 
         services.AddScoped<ListRolesQueryHandler>();
         services.AddScoped<CreateRoleCommandHandler>();

@@ -30,7 +30,7 @@ Leia este contexto antes de consultar os catálogos da skill. As recomendações
 
 ## Limites do escopo
 
-- Autenticação é a definir/pós-MVP. Não gerar login, perfil, sair ou administração de usuários sem pedido explícito.
+- Autenticação existe (decisão de 11/11/2026): tela de login, troca obrigatória da senha inicial e menu da conta com "Trocar senha" e "Sair" (`src/features/auth/`). Sem administração de usuários, cadastro público ou recuperação de senha na interface.
 - Não calcular no browser valores que pertencem ao servidor (folha, saldos, indicadores). A interface apresenta o que a API retorna.
 - Não executar escrita no banco, aplicar migrations ou seed apenas para obter uma captura.
 

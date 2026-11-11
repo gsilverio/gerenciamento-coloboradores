@@ -10,7 +10,7 @@ public sealed class RolesTests(ApiFixture fixture)
     [Fact]
     public async Task Create_returns_201_and_role_appears_in_search()
     {
-        using var client = fixture.Api.CreateClient();
+        using var client = fixture.CreateClient();
         var name = TestData.Unique("Ledor – Inglês");
 
         var response = await client.PostAsJsonAsync("/api/v1/roles", new { name, description = "Com certificado" });
@@ -28,7 +28,7 @@ public sealed class RolesTests(ApiFixture fixture)
     [Fact]
     public async Task Initial_catalog_from_spreadsheet_is_seeded_by_migration()
     {
-        using var client = fixture.Api.CreateClient();
+        using var client = fixture.CreateClient();
 
         var page = await client.GetFromJsonAsync<JsonElement>("/api/v1/roles?pageSize=100");
         var names = page.GetProperty("items").EnumerateArray().Select(r => r.GetProperty("name").GetString()).ToHashSet();
@@ -50,7 +50,7 @@ public sealed class RolesTests(ApiFixture fixture)
     [Fact]
     public async Task Duplicate_name_ignoring_accents_and_case_returns_409()
     {
-        using var client = fixture.Api.CreateClient();
+        using var client = fixture.CreateClient();
         var name = TestData.Unique("Fiscal de Banheiro");
         await client.PostAsJsonAsync("/api/v1/roles", new { name });
 
@@ -62,7 +62,7 @@ public sealed class RolesTests(ApiFixture fixture)
     [Fact]
     public async Task Empty_name_returns_400()
     {
-        using var client = fixture.Api.CreateClient();
+        using var client = fixture.CreateClient();
 
         var response = await client.PostAsJsonAsync("/api/v1/roles", new { name = " " });
 
@@ -72,7 +72,7 @@ public sealed class RolesTests(ApiFixture fixture)
     [Fact]
     public async Task Rename_is_reflected_in_staff_and_stale_version_returns_409()
     {
-        using var client = fixture.Api.CreateClient();
+        using var client = fixture.CreateClient();
         var role = await TestData.CreateRoleAsync(client, "Volante");
         var eventId = (await TestData.CreateEventAsync(client)).Id();
         await TestData.AddStaffAsync(client, eventId, new { fullName = "Pessoa Fictícia", cpf = TestData.NewCpf(), roleId = role.Id() });
@@ -91,7 +91,7 @@ public sealed class RolesTests(ApiFixture fixture)
     [Fact]
     public async Task Role_in_use_cannot_be_deleted()
     {
-        using var client = fixture.Api.CreateClient();
+        using var client = fixture.CreateClient();
         var used = await TestData.CreateRoleAsync(client, "Chefe de sala");
         var unused = await TestData.CreateRoleAsync(client, "Transcritor");
         var eventId = (await TestData.CreateEventAsync(client)).Id();

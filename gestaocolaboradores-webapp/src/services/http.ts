@@ -1,19 +1,44 @@
 import axios, { AxiosError, type AxiosResponse } from 'axios'
 import type { ApiError } from '../types/api-error'
+import { apiBaseUrl, expireSession, getAccessToken, refreshSession } from './session'
+
+declare module 'axios' {
+  interface AxiosRequestConfig {
+    /** Não tentar renovar a sessão em 401 (login, logout e a própria renovação). */
+    skipAuthRefresh?: boolean
+    /** Marca a repetição feita após renovar, para nunca repetir duas vezes. */
+    authRetried?: boolean
+  }
+}
 
 /**
  * Cliente HTTP único da aplicação. Em desenvolvimento, `/api` é encaminhado pelo proxy do Vite.
  * Serviços das features usam esta instância; componentes e páginas não chamam axios/fetch diretamente.
+ * Anexa o access token em memória e, em 401, renova a sessão uma vez e repete a requisição.
  */
 export const http = axios.create({
-  baseURL: import.meta.env.VITE_API_BASE_URL ?? '/api/v1',
+  baseURL: apiBaseUrl,
   timeout: 15_000,
+  withCredentials: true,
   headers: { Accept: 'application/json' },
+})
+
+http.interceptors.request.use((config) => {
+  const token = getAccessToken()
+  if (token) config.headers.set('Authorization', `Bearer ${token}`)
+  return config
 })
 
 http.interceptors.response.use(
   (response) => response,
-  (error: unknown) => Promise.reject(toApiError(error)),
+  async (error: unknown) => {
+    const config = error instanceof AxiosError ? error.config : undefined
+    if (error instanceof AxiosError && error.response?.status === 401 && config && !config.skipAuthRefresh && !config.authRetried) {
+      if (await refreshSession()) return http.request({ ...config, authRetried: true })
+      expireSession()
+    }
+    return Promise.reject(toApiError(error))
+  },
 )
 
 const fallbackMessages: Record<ApiError['kind'], string> = {

@@ -1,5 +1,7 @@
 using GestaoColaboradores.Api.Domain.Events;
 using GestaoColaboradores.Api.Domain.Roles;
+using GestaoColaboradores.Api.Infrastructure.Identity;
+using Microsoft.AspNetCore.Identity.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Storage.ValueConversion;
 
@@ -7,9 +9,9 @@ namespace GestaoColaboradores.Api.Infrastructure.Persistence;
 
 /// <summary>
 /// Contexto EF Core único da aplicação, usado diretamente pelos handlers (sem repositórios).
-/// Mapeamentos ficam em <c>Configurations/</c> e são aplicados pelo assembly.
+/// Inclui as tabelas de usuários do Identity (sem papéis). Mapeamentos ficam em <c>Configurations/</c> e são aplicados pelo assembly.
 /// </summary>
-public sealed class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(options)
+public sealed class AppDbContext(DbContextOptions<AppDbContext> options) : IdentityUserContext<AppUser, Guid>(options)
 {
     /// <summary>Catálogo de funções.</summary>
     public DbSet<StaffRole> StaffRoles => Set<StaffRole>();
@@ -23,6 +25,8 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options) : DbCon
     /// <inheritdoc />
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
+        // O modelo do Identity vem primeiro; as configurações locais renomeiam suas tabelas para snake_case.
+        base.OnModelCreating(modelBuilder);
         modelBuilder.ApplyConfigurationsFromAssembly(typeof(AppDbContext).Assembly);
     }
 

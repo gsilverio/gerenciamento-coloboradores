@@ -13,7 +13,7 @@ public sealed class ImportExportTests(ApiFixture fixture)
     [Fact]
     public async Task Xlsx_import_creates_members_without_role_and_reports_invalid_and_duplicates()
     {
-        using var client = fixture.Api.CreateClient();
+        using var client = fixture.CreateClient();
         var eventId = (await TestData.CreateEventAsync(client)).Id();
         var existing = TestData.NewCpf();
         await TestData.AddStaffAsync(client, eventId, new { fullName = "Já Cadastrada", cpf = existing });
@@ -63,7 +63,7 @@ public sealed class ImportExportTests(ApiFixture fixture)
     [Fact]
     public async Task Csv_import_with_semicolon_and_latin1_is_accepted()
     {
-        using var client = fixture.Api.CreateClient();
+        using var client = fixture.CreateClient();
         var eventId = (await TestData.CreateEventAsync(client)).Id();
         var cpf = TestData.NewCpf();
         var csv = $"Nome;CPF\r\n\"Conceição, da Silva\";{TestData.Masked(cpf)}\r\n";
@@ -81,7 +81,7 @@ public sealed class ImportExportTests(ApiFixture fixture)
     [InlineData("quebrado.xlsx", "Não foi possível ler o arquivo. Verifique se é uma planilha .xlsx ou um .csv válido.")]
     public async Task Unsupported_or_corrupted_file_returns_400(string fileName, string message)
     {
-        using var client = fixture.Api.CreateClient();
+        using var client = fixture.CreateClient();
         var eventId = (await TestData.CreateEventAsync(client)).Id();
 
         var response = await Upload(client, eventId, Encoding.UTF8.GetBytes("não é uma planilha"), fileName);
@@ -93,7 +93,7 @@ public sealed class ImportExportTests(ApiFixture fixture)
     [Fact]
     public async Task Export_returns_xlsx_with_all_members_and_summary()
     {
-        using var client = fixture.Api.CreateClient();
+        using var client = fixture.CreateClient();
         var eventId = (await TestData.CreateEventAsync(client, "ENEM Exportação")).Id();
         var role = await TestData.CreateRoleAsync(client, "Fiscal de sala");
         var cpf = TestData.NewCpf();

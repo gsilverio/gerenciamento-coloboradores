@@ -10,7 +10,7 @@ public sealed class EventsTests(ApiFixture fixture)
     [Fact]
     public async Task Create_returns_201_with_location_and_empty_totals()
     {
-        using var client = fixture.Api.CreateClient();
+        using var client = fixture.CreateClient();
 
         var response = await client.PostAsJsonAsync("/api/v1/events", new { name = "  ENEM   2026 ", date = "2026-11-08", location = "UNIFANAP" });
 
@@ -28,7 +28,7 @@ public sealed class EventsTests(ApiFixture fixture)
     [Fact]
     public async Task Create_without_name_returns_problem_400()
     {
-        using var client = fixture.Api.CreateClient();
+        using var client = fixture.CreateClient();
 
         var response = await client.PostAsJsonAsync("/api/v1/events", new { name = " ", date = "2026-11-08" });
 
@@ -40,7 +40,7 @@ public sealed class EventsTests(ApiFixture fixture)
     [Fact]
     public async Task List_is_paginated_and_searches_without_accents()
     {
-        using var client = fixture.Api.CreateClient();
+        using var client = fixture.CreateClient();
         var marker = Guid.CreateVersion7().ToString("N")[..8];
         await TestData.CreateEventAsync(client, $"Aplicação {marker} A");
         await TestData.CreateEventAsync(client, $"Aplicação {marker} B");
@@ -60,7 +60,7 @@ public sealed class EventsTests(ApiFixture fixture)
     [Fact]
     public async Task Update_with_stale_version_returns_409_and_keeps_data()
     {
-        using var client = fixture.Api.CreateClient();
+        using var client = fixture.CreateClient();
         var created = await TestData.CreateEventAsync(client, "Evento original");
         var id = created.Id();
         var version = created.GetProperty("version").GetGuid();
@@ -78,7 +78,7 @@ public sealed class EventsTests(ApiFixture fixture)
     [Fact]
     public async Task Delete_is_blocked_while_event_has_staff()
     {
-        using var client = fixture.Api.CreateClient();
+        using var client = fixture.CreateClient();
         var withStaff = (await TestData.CreateEventAsync(client)).Id();
         await TestData.AddStaffAsync(client, withStaff, new { fullName = "Pessoa Fictícia", cpf = TestData.NewCpf(), roleId = (await TestData.CreateRoleAsync(client)).Id() });
         var empty = (await TestData.CreateEventAsync(client)).Id();

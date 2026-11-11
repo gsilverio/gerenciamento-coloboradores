@@ -13,6 +13,10 @@ public static class ResultHttpExtensions
     public static IResult ToCreatedHttpResult<T>(this Result<T> result, Func<T, string> location) =>
         result.Match<IResult>(value => TypedResults.Created(location(value), value), Problem);
 
+    /// <summary>Sucesso → 201 Created sem <c>Location</c>, para recursos que não têm rota de consulta.</summary>
+    public static IResult ToCreatedHttpResult<T>(this Result<T> result) =>
+        result.Match<IResult>(value => TypedResults.Created((string?)null, value), Problem);
+
     /// <summary>Sucesso → 204 No Content.</summary>
     public static IResult ToNoContentHttpResult(this Result<Unit> result) =>
         result.Match<IResult>(_ => TypedResults.NoContent(), Problem);

@@ -9,9 +9,8 @@ Base: `EasyDFe/.cursor/rules/dotnet-vsa-ddd.mdc` (também usada no SmartContract
 - Aplicar estas regras ao planejar, implementar e revisar o backend. A organização do frontend está em `arquitetura-frontend.mdc`.
 - Baseline técnico: .NET 10, C#, ASP.NET Core Minimal APIs, EF Core, OpenAPI/Swagger UI, Serilog e FluentValidation (opcional).
 - **Banco atual: SQLite** (`Microsoft.EntityFrameworkCore.Sqlite`), por decisão do responsável em 09/11/2026, para simplificar a primeira etapa. PostgreSQL (`Npgsql.EntityFrameworkCore.PostgreSQL`) é o destino quando houver necessidade de escala. Regras específicas de cada provedor estão nas seções 11, 12 e 16; código fora de `Infrastructure/Persistence/` não depende do provedor.
-- Autenticação: inexistente nesta etapa (decisão de 09/11/2026). Não criar login, usuários ou autoria fictícia.
 - Fixar versões do SDK (`global.json`), pacotes e ferramenta `dotnet-ef` (`dotnet-tools.json`). Não usar versões flutuantes nem atualizar major automaticamente.
-- Autenticação/autorização: provedor **a definir** (pós-MVP). Não instalar nem configurar um provedor como se já estivesse aprovado. Quando a etapa começar, as regras da seção 10 passam a ser exigíveis.
+- **Autenticação: ASP.NET Core Identity com bearer token nativo** (decisão de 11/11/2026), detalhada na seção 20. Sem papéis nesta etapa: todo usuário autenticado tem acesso total. Sem cadastro público nem recuperação de senha; usuários são criados pelo desenvolvedor via endpoint de provisionamento.
 - Uma regra arquitetural define **como** implementar; não aprova campos obrigatórios, regras trabalhistas ou funcionalidades. Confirmar decisões funcionais com o responsável.
 - Não gerar projetos, migrations ou infraestrutura apenas para preencher a árvore abaixo.
 
@@ -50,6 +49,8 @@ GestaoColaboradores.Api/
       EnumColumnExtensions.cs
     Migrations/
     Observability/
+    Identity/          # AppUser, tokens, provisionamento, política de senha
+    Security/          # rate limiting, cabeçalhos, proxies confiáveis
   Program.cs
 tests/GestaoColaboradores.Api.IntegrationTests/
 ```
@@ -135,7 +136,7 @@ A árvore é ilustrativa; os domínios reais acompanham os casos de uso aprovado
   - `PaginationRequest(Page = 1, PageSize = 20)` concentra default, máximo (`MaxPageSize = 100`) e normalização; endpoints recebem com `[AsParameters]` e não repetem esses limites.
   - Paginação por offset (`Skip`/`Take`) via extensão `ToPageAsync(request, ct)` em `Infrastructure/Persistence/`. Ordenação explícita no slice, sempre com desempate por `Id` (UUID v7).
 - Endpoints com `.WithSummary("...")` e `.WithDescription("...")` em pt-BR; Swagger com título e descrição em português.
-- Autorização (quando houver autenticação): verificada no servidor, por ação, resolvida na infraestrutura; domínio não depende de `HttpContext` nem de claims. CORS com origens explícitas.
+- Autorização: verificada no servidor, resolvida na infraestrutura (fallback policy exige usuário autenticado; exceções com `AllowAnonymous` explícito); domínio não depende de `HttpContext` nem de claims. CORS com origens explícitas.
 
 ## 11. Enums persistidos
 
@@ -221,5 +222,22 @@ dotnet ef migrations add <NomeMigration> --project GestaoColaboradores.Api --con
 5. Histórico na mesma transação quando a alteração for relevante; nenhum dado pessoal em log.
 6. Teste de integração contra o provedor real (SQLite temporário hoje) assertando dados.
 7. Build Release sem warnings; README/documentação atualizados.
+
+## 20. Autenticação e segurança (decisão de 11/11/2026)
+
+- **ASP.NET Core Identity** (`AddIdentityCore` + `AddSignInManager`), sem `MapIdentityApi` (expõe registro público e recuperação por e-mail). `AppUser : IdentityUser<Guid>` fica em `Infrastructure/Identity/` por depender do Identity; IDs com `Guid.CreateVersion7()`. `AppDbContext` herda de `IdentityUserContext<AppUser, Guid>` (sem tabelas de papéis); tabelas `users`, `user_claims`, `user_logins`, `user_tokens` (snake_case), colunas PascalCase. Ao introduzir papéis, migrar para `IdentityDbContext` com tabelas `roles`, `user_roles` e `role_claims`.
+- **Sem papéis** nesta etapa: a fallback policy exige usuário autenticado em toda rota; só login, renovação, provisionamento, health checks e OpenAPI usam `AllowAnonymous`. Rota nova nasce protegida.
+- **Tokens** (bearer nativo, `IdentityConstants.BearerScheme`, protegidos pelo Data Protection):
+  - access token curto (`Authentication:AccessTokenLifetime`, padrão 15 min), devolvido no corpo e enviado em `Authorization: Bearer`;
+  - refresh token (`Authentication:RefreshTokenLifetime`, padrão 7 dias) **apenas** no cookie `__Secure-gc.refresh` (`HttpOnly`, `Secure`, `SameSite=Strict`, `Path=/api/v1/auth`), nunca no corpo; renovado a cada uso;
+  - revogação pelo **security stamp**: logout, troca de senha e desativação (`IsActive = false`) invalidam todos os refresh tokens do usuário; o access token expira em até 15 min.
+- Chaves do Data Protection persistidas em `App_Data/keys` (volume em contêiner); sem isso, todo reinício invalida as sessões.
+- **Login:** `CheckPasswordSignInAsync` com lockout (5 falhas → 15 min); resposta única "E-mail ou senha inválidos." para usuário inexistente, inativo, bloqueado ou senha errada; usuário inexistente também passa por verificação de hash fictício para não revelar existência pelo tempo de resposta.
+- **Senha:** mínimo de 12 caracteres sem exigência artificial de símbolos; validador recusa senhas comuns e senhas que contenham o e-mail. `MustChangePassword` bloqueia no servidor toda rota além de `me`, `change-password` e `logout`.
+- **Provisionamento de usuários:** `POST /api/v1/users`, sem login, exige o header `X-Provisioning-Key` igual a `Provisioning:Key` (segredo fora do Git, comparação em tempo constante). Sem chave configurada o endpoint responde 404. Usuários nascem com `MustChangePassword = true`.
+- **Rate limiting** nativo por IP: política `auth` (login, renovação, provisionamento) e limite global. O IP vem de `ForwardedHeaders` apenas de proxies listados em `Security:KnownProxies`/`KnownNetworks`.
+- **Cabeçalhos:** `X-Content-Type-Options`, `Referrer-Policy: no-referrer`, `X-Frame-Options: DENY`, CSP `default-src 'none'; frame-ancestors 'none'` nas respostas da API e `Cache-Control: no-store` nas rotas de autenticação. Swagger/OpenAPI só quando `ApiDocumentation:Enabled` (padrão: Development).
+- **Logs:** apenas `UserId`; nunca e-mail, senha, token ou chave de provisionamento.
+- **Testes:** `ApiFixture.CreateClient()` devolve cliente autenticado; testes de segurança usam host próprio quando precisam de limites diferentes.
 
 Mudanças nestas regras devem ser justificadas junto da alteração correspondente. Se uma tarefa exigir exceção, registrar alcance e razão; não criar arquitetura paralela silenciosamente.

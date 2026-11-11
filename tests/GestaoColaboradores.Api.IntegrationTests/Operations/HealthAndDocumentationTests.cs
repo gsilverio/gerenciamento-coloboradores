@@ -9,7 +9,7 @@ public sealed class HealthAndDocumentationTests(ApiFixture fixture)
     [Fact]
     public async Task Liveness_responds_healthy()
     {
-        using var client = fixture.Api.CreateClient();
+        using var client = fixture.CreateClient();
 
         var response = await client.GetAsync("/health/live");
 
@@ -20,7 +20,7 @@ public sealed class HealthAndDocumentationTests(ApiFixture fixture)
     [Fact]
     public async Task Readiness_connects_to_database()
     {
-        using var client = fixture.Api.CreateClient();
+        using var client = fixture.CreateClient();
 
         var response = await client.GetAsync("/health/ready");
 
@@ -31,7 +31,7 @@ public sealed class HealthAndDocumentationTests(ApiFixture fixture)
     [Fact]
     public async Task OpenApi_documents_enums_as_member_names()
     {
-        using var client = fixture.Api.CreateClient();
+        using var client = fixture.CreateClient();
 
         var response = await client.GetAsync("/openapi/v1.json");
         var document = await response.Content.ReadAsStringAsync();
@@ -45,7 +45,7 @@ public sealed class HealthAndDocumentationTests(ApiFixture fixture)
     [Fact]
     public async Task Unknown_route_returns_problem_details_with_trace_id()
     {
-        using var client = fixture.Api.CreateClient();
+        using var client = fixture.CreateClient();
 
         var response = await client.GetAsync("/api/v1/does-not-exist");
 
