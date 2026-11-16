@@ -1,4 +1,5 @@
 import { useState, type FormEvent } from 'react'
+import { DatePicker } from '../../../components/DatePicker'
 import { ErrorAlert } from '../../../components/ErrorAlert'
 import { FormField } from '../../../components/FormField'
 import { Button } from '../../../components/ui/button'
@@ -69,7 +70,7 @@ function EventForm({ event, onCancel, onSaved }: { event?: EventSummary; onCance
         </FormField>
         <div className="grid gap-4 sm:grid-cols-2">
           <FormField id="event-date" label="Data" required error={dateError}>
-            {(control) => <Input {...control} type="date" value={date} onChange={(e) => setDate(e.target.value)} />}
+            {(control) => <DatePicker {...control} value={date} onChange={setDate} />}
           </FormField>
           <FormField id="event-location" label="Local">
             {(control) => <Input {...control} value={location} maxLength={200} onChange={(e) => setLocation(e.target.value)} />}

@@ -30,7 +30,7 @@ Leia este contexto antes de consultar os catálogos da skill. As recomendações
 
 ## Limites do escopo
 
-- Autenticação existe (decisão de 11/11/2026): tela de login, troca obrigatória da senha inicial e menu da conta com "Trocar senha" e "Sair" (`src/features/auth/`). Sem administração de usuários, cadastro público ou recuperação de senha na interface.
+- Autenticação existe (decisão de 11/11/2026): tela de login, troca obrigatória da senha inicial e menu da conta com "Trocar senha" e "Sair" (`src/features/auth/`). Sem administração de usuários, cadastro público de usuários ou recuperação de senha na interface. O "Trabalhe Conosco" (`/trabalhe-conosco`, decisão de 16/11/2026) é o único formulário público: autocadastro na base de colaboradores (`src/features/collaborators/`), sem criar acesso; a coordenação consulta a base em "Base" e vincula pessoas ao evento por "Vincular da base".
 - Não calcular no browser valores que pertencem ao servidor (folha, saldos, indicadores). A interface apresenta o que a API retorna.
 - Não executar escrita no banco, aplicar migrations ou seed apenas para obter uma captura.
 

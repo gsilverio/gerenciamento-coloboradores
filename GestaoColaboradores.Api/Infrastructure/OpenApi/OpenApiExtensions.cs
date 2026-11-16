@@ -5,7 +5,9 @@ namespace GestaoColaboradores.Api.Infrastructure.OpenApi;
 
 /// <summary>
 /// Documento OpenAPI v1 e Swagger UI em pt-BR, com os esquemas Bearer e ProvisioningKey no botão Authorize.
-/// Publicados apenas quando <c>ApiDocumentation:Enabled</c> é verdadeiro (padrão: somente em Development).
+/// Documento e Swagger UI são públicos em todos os ambientes (desligáveis com <c>ApiDocumentation:Enabled=false</c>);
+/// as rotas documentadas continuam exigindo autenticação. A autorização do Swagger não é persistida no navegador,
+/// para o access token não ir parar no <c>localStorage</c> da origem da aplicação.
 /// </summary>
 internal static class OpenApiExtensions
 {
@@ -56,7 +58,7 @@ internal static class OpenApiExtensions
 
     internal static WebApplication MapApiDocumentation(this WebApplication app)
     {
-        var enabled = app.Configuration.GetValue<bool?>("ApiDocumentation:Enabled") ?? app.Environment.IsDevelopment();
+        var enabled = app.Configuration.GetValue<bool?>("ApiDocumentation:Enabled") ?? true;
         if (!enabled)
             return app;
 

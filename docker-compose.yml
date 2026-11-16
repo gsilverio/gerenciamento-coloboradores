@@ -1,0 +1,71 @@
+# Gestão de Colaboradores — API + frontend numa única imagem.
+#   cp .env.example .env    # ajuste os valores
+#   docker compose up -d --build
+#   http://localhost:8080
+#
+# A porta fica presa ao localhost: a exposição à internet é feita pelo túnel (cloudflared ou Tailscale Funnel),
+# nunca abrindo a porta no roteador. Dados (SQLite + chaves dos tokens) persistem no volume app-data.
+name: gestao-colaboradores
+
+services:
+  app:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    image: gestao-colaboradores:latest
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:${APP_PORT:-8080}:8080"
+    environment:
+      ASPNETCORE_ENVIRONMENT: Production
+      # Chave para criar usuários via Swagger (POST /api/v1/users). Deixe vazia quando não estiver provisionando.
+      Provisioning__Key: ${PROVISIONING_KEY:-}
+      # Swagger público (as rotas continuam exigindo token). false desliga.
+      ApiDocumentation__Enabled: ${API_DOCS_ENABLED:-true}
+      # Domínios aceitos separados por ";" (ex.: colaboradores.seudominio.com.br;localhost); * aceita qualquer host.
+      AllowedHosts: ${ALLOWED_HOSTS:-*}
+      # Rede do Docker: o IP real do visitante vem do X-Forwarded-For enviado pelo túnel.
+      Security__KnownNetworks__0: ${TRUSTED_PROXY_NETWORK:-172.16.0.0/12}
+    volumes:
+      - app-data:/app/App_Data
+    networks:
+      default:
+        aliases:
+          - colaboradores-app
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "5"
+
+  # Túnel da Cloudflare criado pela linha de comando (sem o painel Zero Trust): conexão de saída até a Cloudflare,
+  # sem porta aberta no roteador. Ativado com COMPOSE_PROFILES=tunnel no .env.
+  # deploy/cloudflared/ (ignorado pelo Git) guarda config.yml e a credencial <UUID>.json — ver docs/deploy-cloudflared.md.
+  # O túnel também fica na rede externa "shared-tunnel" para alcançar outros projetos publicados por ele (ex.: SmartContracts).
+  tunnel:
+    image: cloudflare/cloudflared:2026.10.7
+    profiles: ["tunnel"]
+    restart: unless-stopped
+    command: tunnel --no-autoupdate --config /etc/cloudflared/config.yml run
+    volumes:
+      - ./deploy/cloudflared:/etc/cloudflared:ro
+    networks:
+      - default
+      - shared-tunnel
+    depends_on:
+      - app
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "5"
+
+volumes:
+  app-data:
+
+networks:
+  default:
+    name: colaboradores-net
+  shared-tunnel:
+    external: true
+    name: shared-tunnel

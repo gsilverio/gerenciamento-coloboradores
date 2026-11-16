@@ -59,6 +59,8 @@ export interface StaffMember {
   allocated: boolean
   notes: string | null
   version: string
+  /** Cadastro da base de origem, quando vinculado pela base. */
+  collaboratorId: string | null
 }
 
 export interface StaffInput {

@@ -1,0 +1,25 @@
+# Somente o necessário para o build; nunca levar segredos, bancos ou artefatos locais para a imagem.
+.git
+.vs
+.vscode
+.idea
+.claude
+.codex
+**/bin
+**/obj
+**/node_modules
+**/dist
+**/TestResults
+**/App_Data
+**/*.db
+**/*.db-shm
+**/*.db-wal
+**/appsettings.Development.json
+**/.env
+**/.env.*
+!**/.env.example
+tests
+Dockerfile
+docker-compose*.yml
+*.md
+scripts

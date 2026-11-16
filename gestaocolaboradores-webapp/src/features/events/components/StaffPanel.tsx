@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import type { ColumnDef, RowData, TableMeta } from '@tanstack/react-table'
-import { Download, FileUp, LayoutList, Plus, RefreshCw, RotateCcw, Rows3, Search, StickyNote, Trash2 } from 'lucide-react'
+import { DatabaseZap, Download, FileUp, LayoutList, Plus, RefreshCw, RotateCcw, Rows3, Search, StickyNote, Trash2 } from 'lucide-react'
 import { useSearchParams } from 'react-router-dom'
 import { ConfirmDialog } from '../../../components/ConfirmDialog'
 import { ErrorAlert } from '../../../components/ErrorAlert'
@@ -22,7 +22,8 @@ import { staffToneClass } from '../staffTone'
 import { attendanceLabels, attendanceStatuses, type AttendanceStatus, type RoleFilter, type RoleOption, type RoomFilter, type StaffFilters, type StaffMember, type StaffRoom } from '../types'
 import { AllocationControl } from './AllocationControl'
 import { AttendanceControl } from './AttendanceControl'
-import { EditableCell } from './EditableCell'
+import { EditableCell } from '../../../components/EditableCell'
+import { LinkCollaboratorsDialog } from '../../collaborators/components/LinkCollaboratorsDialog'
 import { ImportStaffDialog } from './ImportStaffDialog'
 import { RoleSelect } from './RoleSelect'
 import { StaffByRole } from './StaffByRole'
@@ -146,6 +147,7 @@ export function StaffPanel({ eventId, roles, rooms, onChanged }: StaffPanelProps
   const [removing, setRemoving] = useState<StaffMember | undefined>()
   const [actionError, setActionError] = useState<ApiError | null>(null)
   const [importOpen, setImportOpen] = useState(false)
+  const [linkOpen, setLinkOpen] = useState(false)
   const [exporting, setExporting] = useState(false)
 
   const download = async () => {
@@ -252,6 +254,9 @@ export function StaffPanel({ eventId, roles, rooms, onChanged }: StaffPanelProps
           <ViewTab active={view === 'board'} onClick={() => changeView('board')} icon={<LayoutList aria-hidden="true" className="size-4" />} label="Por função" />
         </div>
         <div className="flex flex-wrap items-center gap-2 pb-2">
+          <Button type="button" variant="outline" onClick={() => setLinkOpen(true)}>
+            <DatabaseZap /> Vincular da base
+          </Button>
           <Button type="button" variant="outline" onClick={() => setImportOpen(true)}>
             <FileUp /> Importar planilha
           </Button>
@@ -358,6 +363,7 @@ export function StaffPanel({ eventId, roles, rooms, onChanged }: StaffPanelProps
       )}
 
       <ImportStaffDialog eventId={eventId} open={importOpen} onOpenChange={setImportOpen} onImported={afterChange} />
+      <LinkCollaboratorsDialog eventId={eventId} roles={roles} open={linkOpen} onOpenChange={setLinkOpen} onLinked={afterChange} />
       <StaffFormDialog eventId={eventId} roles={roles} rooms={rooms} open={formOpen} onOpenChange={setFormOpen} member={editing} onSaved={afterChange} />
       <ConfirmDialog
         open={removing !== undefined}

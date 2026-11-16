@@ -1,3 +1,4 @@
+using GestaoColaboradores.Api.Infrastructure.Endpoints;
 using System.Net;
 using System.Threading.RateLimiting;
 using Microsoft.AspNetCore.HttpOverrides;
@@ -10,7 +11,7 @@ namespace GestaoColaboradores.Api.Infrastructure.Security;
 /// <summary>Limites por IP (seção <c>Security:RateLimiting</c>), por janela de 1 minuto.</summary>
 public sealed class RateLimitingOptions
 {
-    /// <summary>Requisições por minuto em login, renovação e provisionamento.</summary>
+    /// <summary>Requisições por minuto em login, renovação, provisionamento e cadastro público.</summary>
     public int AuthPermitLimit { get; init; } = 10;
 
     /// <summary>Requisições por minuto no restante da API.</summary>
@@ -30,10 +31,17 @@ public sealed class TrustedProxyOptions
 /// <summary>Rate limiting, proxies confiáveis e cabeçalhos de segurança.</summary>
 internal static class SecurityExtensions
 {
-    /// <summary>Nome da política estrita das rotas de autenticação e provisionamento.</summary>
+    /// <summary>Nome da política estrita das rotas de autenticação, provisionamento e cadastro público.</summary>
     internal const string AuthRateLimitPolicy = "auth";
 
     private static readonly TimeSpan Window = TimeSpan.FromMinutes(1);
+
+    private const string ApiContentSecurityPolicy = "default-src 'none'; frame-ancestors 'none'";
+
+    /// <summary>Espelha a política injetada pelo build do frontend (<c>vite.config.ts</c>); manter as duas iguais.</summary>
+    private const string SpaContentSecurityPolicy =
+        "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; " +
+        "connect-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'";
 
     internal static IServiceCollection AddSecurity(this IServiceCollection services, IConfiguration configuration)
     {
@@ -95,10 +103,14 @@ internal static class SecurityExtensions
                 headers.XFrameOptions = "DENY";
                 headers["Referrer-Policy"] = "no-referrer";
                 headers["Cross-Origin-Opener-Policy"] = "same-origin";
-                // A Swagger UI precisa carregar scripts e estilos próprios; as respostas da API não carregam nada.
+                // A Swagger UI precisa carregar scripts e estilos próprios; as respostas da API não carregam nada;
+                // as páginas do frontend recebem a mesma política do build (mais frame-ancestors, que só vale por cabeçalho).
                 if (!context.Request.Path.StartsWithSegments("/swagger"))
-                    headers.ContentSecurityPolicy = "default-src 'none'; frame-ancestors 'none'";
-                if (context.Request.Path.StartsWithSegments("/api/v1/auth") || context.Request.Path.StartsWithSegments("/api/v1/users"))
+                    headers.ContentSecurityPolicy = SpaHostingExtensions.IsBackendPath(context.Request.Path)
+                        ? ApiContentSecurityPolicy
+                        : SpaContentSecurityPolicy;
+                if (context.Request.Path.StartsWithSegments("/api/v1/auth") || context.Request.Path.StartsWithSegments("/api/v1/users")
+                    || context.Request.Path.StartsWithSegments("/api/v1/collaborators"))
                 {
                     headers.CacheControl = "no-store";
                     headers.Pragma = "no-cache";

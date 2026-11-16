@@ -16,6 +16,7 @@ namespace GestaoColaboradores.Api.Features.EventStaff.Shared;
 /// <param name="Allocated">Alocação confirmada.</param>
 /// <param name="Notes">Observação.</param>
 /// <param name="Version">Versão atual, enviada de volta em edições.</param>
+/// <param name="CollaboratorId">Cadastro da base de origem, quando vinculado pela base.</param>
 public sealed record EventStaffMemberResponse(
     Guid Id,
     string FullName,
@@ -26,7 +27,8 @@ public sealed record EventStaffMemberResponse(
     string Attendance,
     bool Allocated,
     string? Notes,
-    Guid Version)
+    Guid Version,
+    Guid? CollaboratorId)
 {
     /// <summary>Linha intermediária da consulta (membro + função), permitindo filtrar e ordenar antes de projetar.</summary>
     /// <remarks>Inicialização por membros (não construtor posicional) para que o EF traduza o acesso às propriedades.</remarks>
@@ -71,7 +73,8 @@ public sealed record EventStaffMemberResponse(
             row.Member.Attendance.ToString(),
             row.Member.IsAllocated,
             row.Member.Notes,
-            row.Member.Version));
+            row.Member.Version,
+            row.Member.CollaboratorId));
 
     /// <summary>Carrega um colaborador do evento, ou <c>null</c>.</summary>
     internal static Task<EventStaffMemberResponse?> FindAsync(AppDbContext dbContext, Guid eventId, Guid memberId, CancellationToken cancellationToken) =>

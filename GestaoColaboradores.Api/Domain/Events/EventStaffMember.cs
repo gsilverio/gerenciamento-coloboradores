@@ -41,6 +41,9 @@ public sealed class EventStaffMember
     /// <summary>CPF (11 dígitos).</summary>
     public Cpf Cpf { get; private set; }
 
+    /// <summary>Cadastro da base de colaboradores de onde a alocação foi copiada, quando vinculada pela base.</summary>
+    public Guid? CollaboratorId { get; private set; }
+
     /// <summary>Função do catálogo (referência por identidade); vazia em pré-cadastros importados até ser atribuída.</summary>
     public Guid? RoleId { get; private set; }
 
@@ -71,13 +74,15 @@ public sealed class EventStaffMember
     /// <summary>
     /// Aloca um colaborador no evento com presença pendente.
     /// A existência da função é verificada pelo handler, que conhece o catálogo.
+    /// <paramref name="collaboratorId"/> referencia o cadastro da base de onde os dados foram copiados, quando houver.
     /// </summary>
-    public static Result<EventStaffMember> Create(Guid eventId, StaffAssignmentData data, DateTimeOffset now)
+    public static Result<EventStaffMember> Create(Guid eventId, StaffAssignmentData data, DateTimeOffset now, Guid? collaboratorId = null)
     {
         var member = new EventStaffMember
         {
             Id = Guid.CreateVersion7(),
             EventId = eventId,
+            CollaboratorId = collaboratorId,
             Attendance = AttendanceStatus.Pending,
             CreatedAt = now,
         };

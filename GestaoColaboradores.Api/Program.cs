@@ -29,13 +29,16 @@ try
     app.UseHttpConventions();
     app.UseSecurityHeaders();
     app.UseObservability();
+    // Swagger UI e arquivos do frontend são middleware (não endpoints): vêm antes da autorização para ficarem públicos.
+    app.MapApiDocumentation();
+    app.UseSpaStaticFiles();
     app.UseRouting();
     app.UseRateLimiter();
     app.UseAuthentication();
     app.UseAuthorization();
-    app.MapApiDocumentation();
     app.MapHealthEndpoints();
     app.MapAllEndpoints();
+    app.MapSpaFallback();
 
     await app.ApplyMigrationsAsync();
     await app.RunAsync();

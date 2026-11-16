@@ -18,6 +18,9 @@ Regras de arquitetura: [backend](.codex/arquitetura-backend.md) e [frontend](.co
    - **Lista**: edição direta na grade (duplo clique/Enter em nome, CPF, sala e observação; selects de função e presença; botão de alocação), linhas em vermelho para faltas e em amarelo para observações.
    - **Por função**: lista agrupada só com as funções que têm colaboradores no evento ("Sem função" primeiro), com totais por grupo e troca de função pelo select da linha.
    - **Importar planilha** `.xlsx`/`.csv` (coluna A = nome, B = CPF) para pré-cadastro sem função; **Exportar `.xlsx`** com todos os dados e o resumo.
+   - **Vincular da base**: escolhe pessoas da base de colaboradores (quem já está no evento não aparece); nome e CPF são copiados para a alocação, que guarda a referência ao cadastro. A função é a escolhida ou a de interesse de cada um.
+4. **Trabalhe Conosco** (`/trabalhe-conosco`, link na tela de login, sem login) — autocadastro na **base de colaboradores**, sem vínculo com evento: nome, CPF (único na base; repetido é recusado sem sobrescrever), telefone/WhatsApp, endereço completo, função de interesse e observação, com aceite obrigatório do uso dos dados. Protegido por limite de requisições por IP e campo-armadilha anti-robô; não cria acesso ao sistema.
+5. **Base** — consulta da base com busca por nome/CPF e filtros por função de interesse, cidade e UF; ficha com endereço e link de WhatsApp; botão para copiar o link do cadastro.
 
 O banco SQLite local (`App_Data/`) é preservado entre execuções; mudanças de esquema chegam por migrations novas aplicadas na inicialização.
 
@@ -47,7 +50,7 @@ Desbloquear antes dos 15 min: `UPDATE users SET "LockoutEnd" = NULL, "AccessFail
 ### Produção
 
 - `Provisioning__Key`: só quando for criar usuários; deixe vazia no restante do tempo.
-- `ApiDocumentation__Enabled`: Swagger fica desligado fora de Development; ligue temporariamente para provisionar.
+- Swagger (`/swagger`) é público em todos os ambientes, mas as rotas exigem **Authorize → Bearer** (token do login) e o provisionamento, **Authorize → ProvisioningKey**. `ApiDocumentation__Enabled=false` desliga a documentação.
 - `Authentication__KeysPath`: diretório persistente (volume) para as chaves que assinam os tokens; perder o diretório encerra todas as sessões.
 - `Security__KnownProxies__0` / `Security__KnownNetworks__0`: IP/rede do proxy ou túnel, para o rate limiting enxergar o IP real.
 - `AllowedHosts`: restrinja ao domínio publicado.
@@ -64,6 +67,23 @@ Desbloquear antes dos 15 min: `UPDATE users SET "LockoutEnd" = NULL, "AccessFail
    Copie `appsettings.Development.example.json` para `appsettings.Development.json` (ignorado pelo Git), troque `Provisioning:Key` por um segredo próprio e crie seu usuário (ver Autenticação).
 
 2. Frontend: ver [README do webapp](gestaocolaboradores-webapp/README.md) (`npm ci` e `npm run dev`, proxy para a API).
+
+## Docker (deploy)
+
+Uma única imagem com a API e o frontend: o build do Vite vai para `wwwroot/` e é servido pela própria API na mesma origem (rotas do SPA caem no `index.html`; caminhos `/api`, `/swagger`, `/openapi` e `/health` nunca). Banco SQLite e chaves dos tokens ficam no volume `app-data` (`/app/App_Data`).
+
+```bash
+cp .env.example .env      # ajuste PROVISIONING_KEY, ALLOWED_HOSTS etc.
+docker compose up -d --build
+```
+
+A aplicação fica em http://localhost:8080, presa ao `127.0.0.1`: a publicação na internet é feita pelo túnel da Cloudflare (serviço `tunnel` do compose), sem abrir porta no roteador — passo a passo em [docs/deploy-cloudflared.md](docs/deploy-cloudflared.md). Na primeira subida, as migrations criam o banco já com o catálogo de funções da planilha. Para criar os usuários de produção (lista em `scripts/provision-users.ps1`; senha lida de `.env.local` ou `-Password`, nunca do repositório), suba com `PROVISIONING_KEY` preenchida e rode:
+
+```powershell
+powershell -File scripts/provision-users.ps1 -BaseUrl http://localhost:8080 -ProvisioningKey <chave do .env>
+```
+
+Depois esvazie `PROVISIONING_KEY` no `.env` e rode `docker compose up -d` (o provisionamento volta a responder 404; os dados ficam no volume). Backup: copie o volume `app-data` (ex.: `docker run --rm -v gestao-colaboradores_app-data:/data -v "$PWD":/backup busybox tar czf /backup/app-data.tgz -C /data .`).
 
 ## Verificação
 

@@ -19,7 +19,7 @@ Base: `EasyDFe/.cursor/rules/dotnet-vsa-ddd.mdc` (também usada no SmartContract
 - Baseline técnico: .NET 10, C#, ASP.NET Core Minimal APIs, EF Core, OpenAPI/Swagger UI, Serilog e FluentValidation (opcional).
 - **Banco atual: SQLite** (`Microsoft.EntityFrameworkCore.Sqlite`), por decisão do responsável em 09/11/2026, para simplificar a primeira etapa. PostgreSQL (`Npgsql.EntityFrameworkCore.PostgreSQL`) é o destino quando houver necessidade de escala. Regras específicas de cada provedor estão nas seções 11, 12 e 16; código fora de `Infrastructure/Persistence/` não depende do provedor.
 - Fixar versões do SDK (`global.json`), pacotes e ferramenta `dotnet-ef` (`dotnet-tools.json`). Não usar versões flutuantes nem atualizar major automaticamente.
-- **Autenticação: ASP.NET Core Identity com bearer token nativo** (decisão de 11/11/2026), detalhada na seção 20. Sem papéis nesta etapa: todo usuário autenticado tem acesso total. Sem cadastro público nem recuperação de senha; usuários são criados pelo desenvolvedor via endpoint de provisionamento.
+- **Autenticação: ASP.NET Core Identity com bearer token nativo** (decisão de 11/11/2026), detalhada na seção 20. Sem papéis nesta etapa: todo usuário autenticado tem acesso total. Sem cadastro público de usuários nem recuperação de senha; usuários são criados pelo desenvolvedor via endpoint de provisionamento. O "Trabalhe Conosco" (decisão de 16/11/2026) é cadastro público na **base de colaboradores**, não cria usuário nem dá acesso ao sistema (seção 20).
 - Uma regra arquitetural define **como** implementar; não aprova campos obrigatórios, regras trabalhistas ou funcionalidades. Confirmar decisões funcionais com o responsável.
 - Não gerar projetos, migrations ou infraestrutura apenas para preencher a árvore abaixo.
 
@@ -95,7 +95,7 @@ A árvore é ilustrativa; os domínios reais acompanham os casos de uso aprovado
 - Ordem de registro: rotas literais antes de rotas com parâmetros (`/employees/export` antes de `/employees/{id:guid}`).
 - Base das rotas: `/api/v1`. Constraints nos parâmetros (`{id:guid}`), nomes de rota únicos e tags por domínio.
 - O endpoint faz binding, chama o handler e traduz o resultado. Não consulta o banco nem aplica regra de negócio.
-- Exceções fora do padrão slice (em `Infrastructure/` ou `Program.cs`): health checks, Swagger/OpenAPI.
+- Exceções fora do padrão slice (em `Infrastructure/` ou `Program.cs`): health checks, Swagger/OpenAPI e a publicação do frontend (`Infrastructure/Endpoints/SpaHostingExtensions.cs`: `wwwroot/` estático e fallback para `index.html`, ativos só quando o build existe; caminhos `/api`, `/openapi`, `/swagger` e `/health` nunca recebem o `index.html`).
 
 ## 6. Estilo C#
 
@@ -235,7 +235,7 @@ dotnet ef migrations add <NomeMigration> --project GestaoColaboradores.Api --con
 ## 20. Autenticação e segurança (decisão de 11/11/2026)
 
 - **ASP.NET Core Identity** (`AddIdentityCore` + `AddSignInManager`), sem `MapIdentityApi` (expõe registro público e recuperação por e-mail). `AppUser : IdentityUser<Guid>` fica em `Infrastructure/Identity/` por depender do Identity; IDs com `Guid.CreateVersion7()`. `AppDbContext` herda de `IdentityUserContext<AppUser, Guid>` (sem tabelas de papéis); tabelas `users`, `user_claims`, `user_logins`, `user_tokens` (snake_case), colunas PascalCase. Ao introduzir papéis, migrar para `IdentityDbContext` com tabelas `roles`, `user_roles` e `role_claims`.
-- **Sem papéis** nesta etapa: a fallback policy exige usuário autenticado em toda rota; só login, renovação, provisionamento, health checks e OpenAPI usam `AllowAnonymous`. Rota nova nasce protegida.
+- **Sem papéis** nesta etapa: a fallback policy exige usuário autenticado em toda rota; só login, renovação, provisionamento, health checks, OpenAPI e o "Trabalhe Conosco" (`POST /collaborators/sign-up` e `GET /collaborators/sign-up/roles`, este só com id e nome das funções) usam `AllowAnonymous`. Rota nova nasce protegida.
 - **Tokens** (bearer nativo, `IdentityConstants.BearerScheme`, protegidos pelo Data Protection):
   - access token curto (`Authentication:AccessTokenLifetime`, padrão 15 min), devolvido no corpo e enviado em `Authorization: Bearer`;
   - refresh token (`Authentication:RefreshTokenLifetime`, padrão 7 dias) **apenas** no cookie `__Secure-gc.refresh` (`HttpOnly`, `Secure`, `SameSite=Strict`, `Path=/api/v1/auth`), nunca no corpo; renovado a cada uso;
@@ -244,9 +244,11 @@ dotnet ef migrations add <NomeMigration> --project GestaoColaboradores.Api --con
 - **Login:** `CheckPasswordSignInAsync` com lockout (5 falhas → 15 min); resposta única "E-mail ou senha inválidos." para usuário inexistente, inativo, bloqueado ou senha errada; usuário inexistente também passa por verificação de hash fictício para não revelar existência pelo tempo de resposta.
 - **Senha:** mínimo de 12 caracteres sem exigência artificial de símbolos; validador recusa senhas comuns e senhas que contenham o e-mail. `MustChangePassword` bloqueia no servidor toda rota além de `me`, `change-password` e `logout`.
 - **Provisionamento de usuários:** `POST /api/v1/users`, sem login, exige o header `X-Provisioning-Key` igual a `Provisioning:Key` (segredo fora do Git, comparação em tempo constante). Sem chave configurada o endpoint responde 404. Usuários nascem com `MustChangePassword = true`.
-- **Rate limiting** nativo por IP: política `auth` (login, renovação, provisionamento) e limite global. O IP vem de `ForwardedHeaders` apenas de proxies listados em `Security:KnownProxies`/`KnownNetworks`.
-- **Cabeçalhos:** `X-Content-Type-Options`, `Referrer-Policy: no-referrer`, `X-Frame-Options: DENY`, CSP `default-src 'none'; frame-ancestors 'none'` nas respostas da API e `Cache-Control: no-store` nas rotas de autenticação. Swagger/OpenAPI só quando `ApiDocumentation:Enabled` (padrão: Development).
+- **Cadastro público "Trabalhe Conosco"** (decisão de 16/11/2026): grava apenas na base de colaboradores (`collaborators`, sem vínculo com evento), com aceite obrigatório do uso dos dados (`ConsentAcceptedAt`). Não devolve dados; CPF já cadastrado responde 409 sem sobrescrever (atualização só pela coordenação). Anti-robô: política `auth` de rate limiting e campo-armadilha `website`, cujo preenchimento descarta o envio com a mesma resposta de sucesso. A listagem da base é protegida. O vínculo ao evento copia nome e CPF para a alocação e guarda `CollaboratorId`.
+- **Rate limiting** nativo por IP: política `auth` (login, renovação, provisionamento, cadastro público) e limite global. O IP vem de `ForwardedHeaders` apenas de proxies listados em `Security:KnownProxies`/`KnownNetworks`.
+- **Cabeçalhos:** `X-Content-Type-Options`, `Referrer-Policy: no-referrer`, `X-Frame-Options: DENY`, CSP `default-src 'none'; frame-ancestors 'none'` nas respostas da API e `Cache-Control: no-store` nas rotas de autenticação, usuários e base de colaboradores. Swagger UI e `/openapi/v1.json` são públicos (decisão de 11/11/2026; desligáveis com `ApiDocumentation:Enabled=false`), mas as rotas documentadas continuam protegidas: testá-las exige **Authorize → Bearer** com o token do login. Sem `EnablePersistAuthorization` (guardaria o token no `localStorage`).
 - **Logs:** apenas `UserId`; nunca e-mail, senha, token ou chave de provisionamento.
+- **Deploy:** imagem única (`Dockerfile` na raiz) com a API servindo o build do frontend na mesma origem; páginas do frontend recebem a CSP do build mais `frame-ancestors 'none'` por cabeçalho (manter `SecurityExtensions` e `vite.config.ts` alinhados). Dados em volume `/app/App_Data`; porta publicada só em `127.0.0.1`, com exposição pela internet via túnel.
 - **Testes:** `ApiFixture.CreateClient()` devolve cliente autenticado; testes de segurança usam host próprio quando precisam de limites diferentes.
 
 Mudanças nestas regras devem ser justificadas junto da alteração correspondente. Se uma tarefa exigir exceção, registrar alcance e razão; não criar arquitetura paralela silenciosamente.

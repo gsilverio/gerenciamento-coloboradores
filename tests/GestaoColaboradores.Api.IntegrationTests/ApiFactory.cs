@@ -22,7 +22,6 @@ public sealed class ApiFactory(string connectionString, string keysPath, IReadOn
         builder.UseSetting("Persistence:ConnectionString", connectionString);
         builder.UseSetting("Authentication:KeysPath", keysPath);
         builder.UseSetting("Provisioning:Key", ProvisioningKey);
-        builder.UseSetting("ApiDocumentation:Enabled", "true");
         builder.UseSetting("Security:RateLimiting:AuthPermitLimit", "100000");
         builder.UseSetting("Security:RateLimiting:GlobalPermitLimit", "100000");
         foreach (var (key, value) in settings ?? new Dictionary<string, string?>())

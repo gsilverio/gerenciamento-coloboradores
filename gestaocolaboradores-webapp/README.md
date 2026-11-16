@@ -30,7 +30,8 @@ O build de produção injeta uma Content-Security-Policy restritiva em `index.ht
 - `src/features/{feature}/` — páginas, componentes, hooks, serviços e tipos de cada fluxo.
 - `src/features/auth/` — login, troca de senha, sessão (`AuthProvider`, `RequireAuth`).
 - `src/features/events/` — eventos e colaboradores do evento; `src/features/roles/` — catálogo de funções.
-- `src/components/` — componentes compartilhados (`AppLayout`, `PagedDataGrid`, `RowActions`, `ConfirmDialog`, `FormField`, `ErrorAlert`) e kit Metronic em `data-grid/` e `ui/`.
+- `src/features/collaborators/` — Trabalhe Conosco (rota pública `/trabalhe-conosco`), base de colaboradores e diálogo "Vincular da base" usado no evento.
+- `src/components/` — componentes compartilhados (`AppLayout`, `PagedDataGrid`, `EditableCell`, `DatePicker`, `ConfirmDialog`, `FormField`, `ErrorAlert`) e kit Metronic em `data-grid/` e `ui/`.
 - `src/services/http.ts` — cliente Axios único com normalização de ProblemDetails, rede, timeout e cancelamento.
 - `src/hooks/` — consultas canceláveis/paginadas (`useRemote`, `usePagedRemote`) e `useDebouncedValue`.
 - `src/types/` — contratos compartilhados (`Page<T>`, `ApiError`).

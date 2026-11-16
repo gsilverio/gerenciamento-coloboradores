@@ -1,3 +1,4 @@
+using GestaoColaboradores.Api.Domain.Collaborators;
 using GestaoColaboradores.Api.Domain.Events;
 using GestaoColaboradores.Api.Domain.People;
 using GestaoColaboradores.Api.Domain.Roles;
@@ -34,6 +35,8 @@ internal sealed class EventStaffMemberConfiguration : IEntityTypeConfiguration<E
         builder.HasIndex(x => new { x.EventId, x.Cpf }).IsUnique();
         builder.HasIndex(x => new { x.EventId, x.NormalizedName });
         builder.HasIndex(x => new { x.EventId, x.NormalizedRoom });
+        builder.HasOne<Collaborator>().WithMany().HasForeignKey(x => x.CollaboratorId).OnDelete(DeleteBehavior.Restrict);
         builder.HasIndex(x => x.RoleId);
+        builder.HasIndex(x => x.CollaboratorId);
     }
 }

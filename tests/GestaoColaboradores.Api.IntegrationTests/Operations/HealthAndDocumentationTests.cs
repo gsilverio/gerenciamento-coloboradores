@@ -43,6 +43,21 @@ public sealed class HealthAndDocumentationTests(ApiFixture fixture)
     }
 
     [Fact]
+    public async Task Swagger_is_public_but_documented_routes_require_bearer_token()
+    {
+        using var client = fixture.CreateAnonymousClient();
+
+        var swagger = await client.GetAsync("/swagger/index.html");
+        var document = await client.GetAsync("/openapi/v1.json");
+        var protectedRoute = await client.GetAsync("/api/v1/events");
+
+        Assert.Equal(HttpStatusCode.OK, swagger.StatusCode);
+        Assert.Equal(HttpStatusCode.OK, document.StatusCode);
+        Assert.Contains("\"bearer\"", await document.Content.ReadAsStringAsync());
+        Assert.Equal(HttpStatusCode.Unauthorized, protectedRoute.StatusCode);
+    }
+
+    [Fact]
     public async Task Unknown_route_returns_problem_details_with_trace_id()
     {
         using var client = fixture.CreateClient();

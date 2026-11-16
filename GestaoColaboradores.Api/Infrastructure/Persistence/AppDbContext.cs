@@ -1,3 +1,4 @@
+using GestaoColaboradores.Api.Domain.Collaborators;
 using GestaoColaboradores.Api.Domain.Events;
 using GestaoColaboradores.Api.Domain.Roles;
 using GestaoColaboradores.Api.Infrastructure.Identity;
@@ -21,6 +22,9 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options) : Ident
 
     /// <summary>Colaboradores alocados nos eventos.</summary>
     public DbSet<EventStaffMember> EventStaffMembers => Set<EventStaffMember>();
+
+    /// <summary>Base de colaboradores (autocadastro, sem vínculo com evento).</summary>
+    public DbSet<Collaborator> Collaborators => Set<Collaborator>();
 
     /// <inheritdoc />
     protected override void OnModelCreating(ModelBuilder modelBuilder)

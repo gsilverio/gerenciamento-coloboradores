@@ -51,7 +51,7 @@ public sealed class IsolatedSecurityTests
     }
 
     [Fact]
-    public async Task Api_documentation_is_off_unless_enabled()
+    public async Task Api_documentation_can_be_turned_off()
     {
         var api = await ApiFixture.StartIsolatedAsync(new Dictionary<string, string?> { ["ApiDocumentation:Enabled"] = "false" });
         try

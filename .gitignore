@@ -14,3 +14,8 @@ TestResults/
 *.db-shm
 *.db-wal
 App_Data/
+
+# Túnel da Cloudflare: credenciais e certificado da conta (somente o modelo é versionado).
+deploy/cloudflared/*
+!deploy/cloudflared/config.example.yml
+backups/

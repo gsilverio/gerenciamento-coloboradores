@@ -1,0 +1,16 @@
+# Modelo do túnel da Cloudflare gerenciado por arquivo. O config.yml real é gerado ao lado deste arquivo
+# depois de "tunnel create" (ver docs/deploy-cloudflared.md) e, como a credencial <UUID>.json e o cert.pem,
+# fica fora do Git.
+tunnel: <UUID-DO-TUNEL>
+credentials-file: /etc/cloudflared/<UUID-DO-TUNEL>.json
+
+ingress:
+  # Aplicação (API + frontend) deste repositório, pela rede interna do Docker.
+  - hostname: colaboradores.gsilverio.com.br
+    service: http://colaboradores-app:8080
+  # Outros projetos publicados por este mesmo túnel entram aqui, acessíveis pela rede externa
+  # "shared-tunnel" (ver docs/deploy-cloudflared.md). Exemplo (opcional):
+  # - hostname: spr-contracts.gsilverio.com.br
+  #   service: http://spr-contracts-app:8080
+  # Qualquer outro hostname que chegue ao túnel recebe 404.
+  - service: http_status:404
