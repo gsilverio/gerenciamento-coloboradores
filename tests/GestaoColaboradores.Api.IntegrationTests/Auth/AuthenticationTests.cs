@@ -39,7 +39,7 @@ public sealed class AuthenticationTests(ApiFixture fixture)
     public async Task Wrong_password_and_unknown_email_get_identical_responses()
     {
         using var client = fixture.CreateAnonymousClient();
-        var (email, _) = await TestAuth.CreatePendingUserAsync(client);
+        var (email, _) = await fixture.CreatePendingUserAsync(client);
 
         var wrongPassword = await TestAuth.LoginAsync(client, email, "senha completamente errada");
         var unknownEmail = await TestAuth.LoginAsync(client, TestAuth.NewEmail(), "senha completamente errada");
@@ -55,7 +55,7 @@ public sealed class AuthenticationTests(ApiFixture fixture)
     public async Task Initial_password_blocks_api_until_changed_and_change_is_persisted()
     {
         using var client = fixture.CreateAnonymousClient();
-        var (email, pendingToken) = await TestAuth.CreatePendingUserAsync(client);
+        var (email, pendingToken) = await fixture.CreatePendingUserAsync(client);
 
         var blocked = await SendAsync(client, HttpMethod.Get, "/api/v1/roles", pendingToken);
         var me = await (await SendAsync(client, HttpMethod.Get, "/api/v1/auth/me", pendingToken)).Content.ReadFromJsonAsync<JsonElement>();
@@ -81,7 +81,7 @@ public sealed class AuthenticationTests(ApiFixture fixture)
     public async Task Weak_new_password_is_rejected_and_initial_password_stays_valid(string weakPassword)
     {
         using var client = fixture.CreateAnonymousClient();
-        var (email, pendingToken) = await TestAuth.CreatePendingUserAsync(client);
+        var (email, pendingToken) = await fixture.CreatePendingUserAsync(client);
 
         var response = await TestAuth.ChangePasswordAsync(client, pendingToken, TestAuth.InitialPassword, weakPassword);
 
@@ -94,7 +94,7 @@ public sealed class AuthenticationTests(ApiFixture fixture)
     public async Task Refresh_token_travels_only_in_httponly_cookie_and_renews_session()
     {
         using var client = fixture.CreateAnonymousClient();
-        var (email, pendingToken) = await TestAuth.CreatePendingUserAsync(client);
+        var (email, pendingToken) = await fixture.CreatePendingUserAsync(client);
         await TestAuth.ChangePasswordAsync(client, pendingToken, TestAuth.InitialPassword, TestAuth.ChosenPassword);
 
         var login = await TestAuth.LoginAsync(client, email, TestAuth.ChosenPassword);
@@ -120,7 +120,7 @@ public sealed class AuthenticationTests(ApiFixture fixture)
     {
         using var client = NoCookieClient();
         using var setup = fixture.CreateAnonymousClient();
-        var accessToken = await TestAuth.CreateReadyUserAsync(setup);
+        var accessToken = await fixture.CreateReadyUserAsync(setup);
 
         Assert.Equal(HttpStatusCode.Unauthorized, (await client.PostAsync("/api/v1/auth/refresh", null)).StatusCode);
         Assert.Equal(HttpStatusCode.Unauthorized, (await TestAuth.RefreshWithAsync(client, accessToken)).StatusCode);
@@ -131,7 +131,7 @@ public sealed class AuthenticationTests(ApiFixture fixture)
     {
         using var client = fixture.CreateAnonymousClient();
         using var attacker = NoCookieClient();
-        var (email, pendingToken) = await TestAuth.CreatePendingUserAsync(client);
+        var (email, pendingToken) = await fixture.CreatePendingUserAsync(client);
         await TestAuth.ChangePasswordAsync(client, pendingToken, TestAuth.InitialPassword, TestAuth.ChosenPassword);
         var login = await TestAuth.LoginAsync(client, email, TestAuth.ChosenPassword);
         var refreshToken = TestAuth.ReadRefreshCookie(login);
@@ -151,7 +151,7 @@ public sealed class AuthenticationTests(ApiFixture fixture)
     {
         using var first = fixture.CreateAnonymousClient();
         using var second = NoCookieClient();
-        var (email, pendingToken) = await TestAuth.CreatePendingUserAsync(first);
+        var (email, pendingToken) = await fixture.CreatePendingUserAsync(first);
         var otherSessionRefresh = TestAuth.ReadRefreshCookie(await TestAuth.LoginAsync(first, email, TestAuth.InitialPassword));
 
         await TestAuth.ChangePasswordAsync(first, pendingToken, TestAuth.InitialPassword, TestAuth.ChosenPassword);
@@ -163,7 +163,7 @@ public sealed class AuthenticationTests(ApiFixture fixture)
     public async Task Five_failures_lock_account_even_for_correct_password()
     {
         using var client = fixture.CreateAnonymousClient();
-        var (email, _) = await TestAuth.CreatePendingUserAsync(client);
+        var (email, _) = await fixture.CreatePendingUserAsync(client);
 
         for (var attempt = 0; attempt < 5; attempt++)
             Assert.Equal(HttpStatusCode.Unauthorized, (await TestAuth.LoginAsync(client, email, $"tentativa errada {attempt}")).StatusCode);
@@ -179,7 +179,7 @@ public sealed class AuthenticationTests(ApiFixture fixture)
     {
         using var client = fixture.CreateAnonymousClient();
         using var noCookies = NoCookieClient();
-        var (email, _) = await TestAuth.CreatePendingUserAsync(client);
+        var (email, _) = await fixture.CreatePendingUserAsync(client);
         var refreshToken = TestAuth.ReadRefreshCookie(await TestAuth.LoginAsync(client, email, TestAuth.InitialPassword));
         var userId = (await FindUserAsync(email)).Id;
 

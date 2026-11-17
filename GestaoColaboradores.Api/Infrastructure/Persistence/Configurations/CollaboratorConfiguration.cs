@@ -1,6 +1,6 @@
 using GestaoColaboradores.Api.Domain.Collaborators;
 using GestaoColaboradores.Api.Domain.People;
-using GestaoColaboradores.Api.Domain.Roles;
+using GestaoColaboradores.Api.Domain.Tenants;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 
@@ -35,11 +35,11 @@ internal sealed class CollaboratorConfiguration : IEntityTypeConfiguration<Colla
         builder.Property(x => x.Notes).HasMaxLength(Collaborator.NotesMaxLength);
         builder.Property(x => x.Version).IsConcurrencyToken();
 
-        // Função de interesse é só preferência: excluir a função do catálogo apenas limpa a preferência (sem apagar cadastros).
-        builder.HasOne<StaffRole>().WithMany().HasForeignKey(x => x.PreferredRoleId).OnDelete(DeleteBehavior.SetNull);
+        // Pessoa global (sem filtro de tenant): CPF único no sistema; o dono é o tenant do primeiro cadastro.
+        builder.HasOne<Tenant>().WithMany().HasForeignKey(x => x.OwnerTenantId).OnDelete(DeleteBehavior.Restrict);
         builder.HasIndex(x => x.Cpf).IsUnique();
         builder.HasIndex(x => x.NormalizedName);
         builder.HasIndex(x => new { x.State, x.NormalizedCity });
-        builder.HasIndex(x => x.PreferredRoleId);
+        builder.HasIndex(x => x.OwnerTenantId);
     }
 }

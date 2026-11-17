@@ -4,7 +4,8 @@
 #   http://localhost:8080
 #
 # A porta fica presa ao localhost: a exposição à internet é feita pelo túnel (cloudflared ou Tailscale Funnel),
-# nunca abrindo a porta no roteador. Dados (SQLite + chaves dos tokens) persistem no volume app-data.
+# nunca abrindo a porta no roteador. Banco PostgreSQL no volume db-data (sem porta publicada);
+# chaves dos tokens no volume app-data (que também guarda o SQLite antigo, usado só na importação única).
 name: gestao-colaboradores
 
 services:
@@ -16,8 +17,12 @@ services:
     restart: unless-stopped
     ports:
       - "127.0.0.1:${APP_PORT:-8080}:8080"
+    depends_on:
+      db:
+        condition: service_healthy
     environment:
       ASPNETCORE_ENVIRONMENT: Production
+      Persistence__ConnectionString: Host=db;Port=5432;Database=gestao_colaboradores;Username=gestao_colaboradores;Password=${POSTGRES_PASSWORD:?Defina POSTGRES_PASSWORD no .env}
       # Chave para criar usuários via Swagger (POST /api/v1/users). Deixe vazia quando não estiver provisionando.
       Provisioning__Key: ${PROVISIONING_KEY:-}
       # Swagger público (as rotas continuam exigindo token). false desliga.
@@ -32,6 +37,27 @@ services:
       default:
         aliases:
           - colaboradores-app
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "5"
+
+  # PostgreSQL só na rede interna do compose (sem porta publicada). Backup: docs/deploy-cloudflared.md (pg_dump).
+  db:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: gestao_colaboradores
+      POSTGRES_USER: gestao_colaboradores
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Defina POSTGRES_PASSWORD no .env}
+    volumes:
+      - db-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U gestao_colaboradores -d gestao_colaboradores"]
+      interval: 5s
+      timeout: 5s
+      retries: 12
     logging:
       driver: json-file
       options:
@@ -62,6 +88,7 @@ services:
 
 volumes:
   app-data:
+  db-data:
 
 networks:
   default:

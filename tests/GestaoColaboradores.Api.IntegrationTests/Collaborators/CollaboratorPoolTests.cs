@@ -27,7 +27,7 @@ public sealed class CollaboratorPoolTests(ApiFixture fixture)
     };
 
     private static Task<HttpResponseMessage> SignUpAsync(HttpClient client, object body) =>
-        client.PostAsJsonAsync("/api/v1/collaborators/sign-up", body);
+        client.PostAsJsonAsync("/api/v1/public/coordenacao-yuri/collaborators/sign-up", body);
 
     private static async Task<JsonElement> FindByCpfAsync(HttpClient client, string cpf, string extraQuery = "")
     {
@@ -80,7 +80,7 @@ public sealed class CollaboratorPoolTests(ApiFixture fixture)
         var role = await TestData.CreateRoleAsync(admin, "Ledor público");
         using var anonymous = fixture.CreateAnonymousClient();
 
-        var page = await anonymous.GetFromJsonAsync<JsonElement>("/api/v1/collaborators/sign-up/roles?pageSize=100");
+        var page = await anonymous.GetFromJsonAsync<JsonElement>("/api/v1/public/coordenacao-yuri/sign-up/roles?pageSize=100");
 
         Assert.True(page.GetProperty("totalCount").GetInt32() > 0);
         var first = page.GetProperty("items")[0];
@@ -88,7 +88,7 @@ public sealed class CollaboratorPoolTests(ApiFixture fixture)
         var total = page.GetProperty("totalCount").GetInt32();
         var all = new List<JsonElement>(page.GetProperty("items").EnumerateArray());
         for (var p = 2; all.Count < total; p++)
-            all.AddRange((await anonymous.GetFromJsonAsync<JsonElement>($"/api/v1/collaborators/sign-up/roles?pageSize=100&page={p}")).GetProperty("items").EnumerateArray());
+            all.AddRange((await anonymous.GetFromJsonAsync<JsonElement>($"/api/v1/public/coordenacao-yuri/sign-up/roles?pageSize=100&page={p}")).GetProperty("items").EnumerateArray());
         Assert.Contains(all, r => r.Id() == role.Id());
     }
 

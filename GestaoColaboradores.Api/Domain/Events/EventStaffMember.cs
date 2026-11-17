@@ -1,6 +1,7 @@
 using GestaoColaboradores.Api.Common.Results;
 using GestaoColaboradores.Api.Common.Text;
 using GestaoColaboradores.Api.Domain.People;
+using GestaoColaboradores.Api.Domain.Tenants;
 
 namespace GestaoColaboradores.Api.Domain.Events;
 
@@ -8,7 +9,7 @@ namespace GestaoColaboradores.Api.Domain.Events;
 /// Colaborador alocado em um evento: identificação (nome, CPF), função do catálogo, sala (texto livre, opcional —
 /// fiscal de banheiro e volante não têm sala), presença e observação. O CPF é único dentro do evento.
 /// </summary>
-public sealed class EventStaffMember
+public sealed class EventStaffMember : ITenantOwned
 {
     /// <summary>Tamanho máximo do nome completo.</summary>
     public const int FullNameMaxLength = 150;
@@ -28,6 +29,9 @@ public sealed class EventStaffMember
 
     /// <summary>Identificador (UUID v7).</summary>
     public Guid Id { get; private set; }
+
+    /// <inheritdoc />
+    public Guid TenantId { get; private set; }
 
     /// <summary>Evento ao qual o colaborador está alocado.</summary>
     public Guid EventId { get; private set; }
@@ -76,11 +80,14 @@ public sealed class EventStaffMember
     /// A existência da função é verificada pelo handler, que conhece o catálogo.
     /// <paramref name="collaboratorId"/> referencia o cadastro da base de onde os dados foram copiados, quando houver.
     /// </summary>
-    public static Result<EventStaffMember> Create(Guid eventId, StaffAssignmentData data, DateTimeOffset now, Guid? collaboratorId = null)
+    public static Result<EventStaffMember> Create(Guid tenantId, Guid eventId, StaffAssignmentData data, DateTimeOffset now, Guid? collaboratorId = null)
     {
+        if (tenantId == Guid.Empty)
+            throw new ArgumentException("Tenant obrigatório.", nameof(tenantId));
         var member = new EventStaffMember
         {
             Id = Guid.CreateVersion7(),
+            TenantId = tenantId,
             EventId = eventId,
             CollaboratorId = collaboratorId,
             Attendance = AttendanceStatus.Pending,

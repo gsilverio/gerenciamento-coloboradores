@@ -1,5 +1,6 @@
 using GestaoColaboradores.Api.Features.Auth.Shared;
 using GestaoColaboradores.Api.Infrastructure.Security;
+using GestaoColaboradores.Api.Infrastructure.Tenancy;
 
 namespace GestaoColaboradores.Api.Features.Auth.Login;
 
@@ -12,6 +13,7 @@ public static class LoginEndpoints
         v1.MapPost("/auth/login", async (LoginRequest request, LoginCommandHandler handler, HttpResponse response, CancellationToken ct) =>
                 (await handler.HandleAsync(request, ct)).ToTokenHttpResult(response))
             .AllowAnonymous()
+            .AllowWithoutTenant()
             .RequireRateLimiting(SecurityExtensions.AuthRateLimitPolicy)
             .WithName("Login")
             .WithTags("Autenticação")

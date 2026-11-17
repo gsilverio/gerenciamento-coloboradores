@@ -19,8 +19,9 @@ public sealed record CreateUserRequest(string? Email, string? DisplayName, strin
 public sealed record CreateUserResponse(Guid Id, string Email, string DisplayName, bool MustChangePassword);
 
 /// <summary>
-/// Provisiona um usuário ativo. Uso exclusivo do desenvolvedor (protegido pela chave de provisionamento);
-/// não há cadastro público.
+/// Provisiona um **administrador da plataforma** (bootstrap). Uso exclusivo do desenvolvedor, protegido pela chave de
+/// provisionamento, que deve ficar vazia depois do uso. Não dá acesso a nenhum tenant: empresas e seus usuários são
+/// criados pelas rotas de plataforma e de membros do tenant.
 /// </summary>
 public sealed class CreateUserCommandHandler(UserManager<AppUser> userManager, TimeProvider clock, ILogger<CreateUserCommandHandler> logger)
 {
@@ -37,7 +38,9 @@ public sealed class CreateUserCommandHandler(UserManager<AppUser> userManager, T
             return Result<CreateUserResponse>.Failure($"Informe a senha inicial (até {PasswordPolicy.MaximumLength} caracteres).", StatusCodes.Status400BadRequest);
 
         cancellationToken.ThrowIfCancellationRequested();
-        var user = AppUser.Create(email, displayName, clock.GetUtcNow());
+        var now = clock.GetUtcNow();
+        var user = AppUser.Create(email, displayName, now);
+        user.GrantPlatformAdmin();
         var created = await userManager.CreateAsync(user, request.InitialPassword);
         if (!created.Succeeded)
         {
@@ -45,7 +48,7 @@ public sealed class CreateUserCommandHandler(UserManager<AppUser> userManager, T
             return created.ToFailure<CreateUserResponse>(duplicate ? StatusCodes.Status409Conflict : StatusCodes.Status400BadRequest);
         }
 
-        logger.LogInformation("Usuário {UserId} provisionado", user.Id);
+        logger.LogInformation("Administrador da plataforma {UserId} provisionado", user.Id);
         return Result<CreateUserResponse>.Success(new CreateUserResponse(user.Id, email, displayName, user.MustChangePassword));
     }
 }

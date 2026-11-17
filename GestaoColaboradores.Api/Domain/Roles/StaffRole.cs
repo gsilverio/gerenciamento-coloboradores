@@ -1,5 +1,6 @@
 using GestaoColaboradores.Api.Common.Results;
 using GestaoColaboradores.Api.Common.Text;
+using GestaoColaboradores.Api.Domain.Tenants;
 
 namespace GestaoColaboradores.Api.Domain.Roles;
 
@@ -7,7 +8,7 @@ namespace GestaoColaboradores.Api.Domain.Roles;
 /// Função exercida por colaboradores nos eventos (ex.: "Chefe de sala", "Fiscal de banheiro", "Ledor – Inglês").
 /// Catálogo global, reutilizado por todos os eventos. O nome é único (sem diferenciar acentos/caixa).
 /// </summary>
-public sealed class StaffRole
+public sealed class StaffRole : ITenantOwned
 {
     /// <summary>Tamanho máximo do nome.</summary>
     public const int NameMaxLength = 80;
@@ -42,10 +43,15 @@ public sealed class StaffRole
     /// <summary>Instante da última alteração (UTC).</summary>
     public DateTimeOffset UpdatedAt { get; private set; }
 
-    /// <summary>Cria uma função validada.</summary>
-    public static Result<StaffRole> Create(string? name, string? description, DateTimeOffset now)
+    /// <inheritdoc />
+    public Guid TenantId { get; private set; }
+
+    /// <summary>Cria uma função validada no catálogo do tenant.</summary>
+    public static Result<StaffRole> Create(Guid tenantId, string? name, string? description, DateTimeOffset now)
     {
-        var role = new StaffRole { Id = Guid.CreateVersion7(), CreatedAt = now };
+        if (tenantId == Guid.Empty)
+            throw new ArgumentException("Tenant obrigatório.", nameof(tenantId));
+        var role = new StaffRole { Id = Guid.CreateVersion7(), TenantId = tenantId, CreatedAt = now };
         var applied = role.Apply(name, description, now);
         return applied.IsSuccess ? Result<StaffRole>.Success(role) : Result<StaffRole>.Failure(applied.ErrorMessage!, applied.ErrorStatusCode);
     }

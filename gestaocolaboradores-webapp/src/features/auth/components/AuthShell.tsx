@@ -7,7 +7,7 @@ interface AuthShellProps {
   children: ReactNode
   /** Largura do painel: `md` para login/senha, `xl` para formulários longos (Trabalhe Conosco). */
   size?: 'md' | 'xl'
-  /** Rodapé abaixo do painel; padrão: aviso de acesso restrito. */
+  /** Rodapé abaixo do painel; padrão: aviso de acesso restrito; `null` omite. */
   footnote?: ReactNode
 }
 
@@ -42,7 +42,7 @@ export function AuthShell({ title, description, children, size = 'md', footnote 
           <div className="mt-8">{children}</div>
         </section>
 
-        {footnote ?? (
+        {footnote !== undefined ? footnote : (
           <p className="mt-6 flex items-center justify-center gap-2 text-xs text-muted-foreground">
             <ShieldCheck aria-hidden="true" className="size-3.5" />
             Acesso restrito a pessoas cadastradas.

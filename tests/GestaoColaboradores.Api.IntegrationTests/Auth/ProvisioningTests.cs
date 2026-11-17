@@ -11,7 +11,7 @@ namespace GestaoColaboradores.Api.IntegrationTests.Auth;
 public sealed class ProvisioningTests(ApiFixture fixture)
 {
     [Fact]
-    public async Task Valid_key_creates_active_user_with_hashed_password_and_pending_change()
+    public async Task Valid_key_creates_platform_admin_without_tenant_with_hashed_password_and_pending_change()
     {
         using var client = fixture.CreateAnonymousClient();
         var email = TestAuth.NewEmail();
@@ -27,6 +27,7 @@ public sealed class ProvisioningTests(ApiFixture fixture)
         var user = await scope.ServiceProvider.GetRequiredService<UserManager<AppUser>>().FindByEmailAsync(email);
         Assert.NotNull(user);
         Assert.True(user.IsActive);
+        Assert.True(user.IsPlatformAdmin);
         Assert.True(user.MustChangePassword);
         Assert.Equal(TestAuth.DisplayName, user.DisplayName);
         Assert.Equal(7, user.Id.Version);

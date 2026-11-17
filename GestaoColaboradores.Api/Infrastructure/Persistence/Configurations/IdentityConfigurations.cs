@@ -14,6 +14,7 @@ internal sealed class AppUserConfiguration : IEntityTypeConfiguration<AppUser>
         builder.Property(x => x.DisplayName).HasMaxLength(AppUser.DisplayNameMaxLength).IsRequired();
         builder.Property(x => x.IsActive).IsRequired();
         builder.Property(x => x.MustChangePassword).IsRequired();
+        builder.Property(x => x.IsPlatformAdmin).IsRequired();
         builder.Property(x => x.CreatedAt).IsRequired();
     }
 }

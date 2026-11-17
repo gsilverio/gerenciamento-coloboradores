@@ -1,30 +1,53 @@
+using System.Linq.Expressions;
 using GestaoColaboradores.Api.Domain.Collaborators;
 using GestaoColaboradores.Api.Domain.Events;
 using GestaoColaboradores.Api.Domain.Roles;
+using GestaoColaboradores.Api.Domain.Tenants;
 using GestaoColaboradores.Api.Infrastructure.Identity;
+using GestaoColaboradores.Api.Infrastructure.Tenancy;
 using Microsoft.AspNetCore.Identity.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore;
-using Microsoft.EntityFrameworkCore.Storage.ValueConversion;
 
 namespace GestaoColaboradores.Api.Infrastructure.Persistence;
 
 /// <summary>
 /// Contexto EF Core único da aplicação, usado diretamente pelos handlers (sem repositórios).
 /// Inclui as tabelas de usuários do Identity (sem papéis). Mapeamentos ficam em <c>Configurations/</c> e são aplicados pelo assembly.
+/// Toda entidade <see cref="ITenantOwned"/> recebe o filtro global <see cref="TenantFilter"/>: só o tenant ativo
+/// (<see cref="ITenantContext"/>) é lido; sem tenant ativo, nada é lido.
 /// </summary>
-public sealed class AppDbContext(DbContextOptions<AppDbContext> options) : IdentityUserContext<AppUser, Guid>(options)
+public sealed class AppDbContext(DbContextOptions<AppDbContext> options, ITenantContext tenantContext)
+    : IdentityUserContext<AppUser, Guid>(options)
 {
-    /// <summary>Catálogo de funções.</summary>
+    /// <summary>Nome do filtro global por tenant (para <c>IgnoreQueryFilters(["Tenant"])</c>, restrito à infraestrutura de tenancy e à plataforma).</summary>
+    public const string TenantFilter = "Tenant";
+
+    /// <summary>Tenants.</summary>
+    public DbSet<Tenant> Tenants => Set<Tenant>();
+
+    /// <summary>Vínculos de usuários com tenants.</summary>
+    public DbSet<TenantMembership> TenantMemberships => Set<TenantMembership>();
+
+    /// <summary>Catálogo de funções (por tenant).</summary>
     public DbSet<StaffRole> StaffRoles => Set<StaffRole>();
 
-    /// <summary>Eventos.</summary>
+    /// <summary>Eventos (por tenant).</summary>
     public DbSet<Event> Events => Set<Event>();
 
-    /// <summary>Colaboradores alocados nos eventos.</summary>
+    /// <summary>Colaboradores alocados nos eventos (por tenant).</summary>
     public DbSet<EventStaffMember> EventStaffMembers => Set<EventStaffMember>();
 
-    /// <summary>Base de colaboradores (autocadastro, sem vínculo com evento).</summary>
+    /// <summary>
+    /// Base global de pessoas, **sem filtro de tenant**. Consultas de um tenant partem de <see cref="TenantCollaborators"/>;
+    /// acesso direto só por CPF ou id já obtido pelo vínculo.
+    /// </summary>
     public DbSet<Collaborator> Collaborators => Set<Collaborator>();
+
+    /// <summary>Vínculos das pessoas da base com os tenants (por tenant).</summary>
+    public DbSet<TenantCollaborator> TenantCollaborators => Set<TenantCollaborator>();
+
+    // Lido a cada consulta pelo filtro global (o EF parametriza membros do contexto).
+    private Guid CurrentTenantId => tenantContext.TenantId ?? Guid.Empty;
 
     /// <inheritdoc />
     protected override void OnModelCreating(ModelBuilder modelBuilder)
@@ -32,12 +55,16 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options) : Ident
         // O modelo do Identity vem primeiro; as configurações locais renomeiam suas tabelas para snake_case.
         base.OnModelCreating(modelBuilder);
         modelBuilder.ApplyConfigurationsFromAssembly(typeof(AppDbContext).Assembly);
-    }
 
-    /// <inheritdoc />
-    protected override void ConfigureConventions(ModelConfigurationBuilder configurationBuilder)
-    {
-        // SQLite não ordena/compara DateTimeOffset nativamente: grava como binário UTC.
-        configurationBuilder.Properties<DateTimeOffset>().HaveConversion<DateTimeOffsetToBinaryConverter>();
+        foreach (var entityType in modelBuilder.Model.GetEntityTypes().Where(type => typeof(ITenantOwned).IsAssignableFrom(type.ClrType)))
+        {
+            var entity = Expression.Parameter(entityType.ClrType, "entity");
+            var filter = Expression.Lambda(
+                Expression.Equal(
+                    Expression.Property(entity, nameof(ITenantOwned.TenantId)),
+                    Expression.Property(Expression.Constant(this), nameof(CurrentTenantId))),
+                entity);
+            modelBuilder.Entity(entityType.ClrType).HasQueryFilter(TenantFilter, filter);
+        }
     }
 }

@@ -3,6 +3,7 @@ using GestaoColaboradores.Api.Domain.Events;
 using GestaoColaboradores.Api.Features.Events.Shared;
 using GestaoColaboradores.Api.Features.EventStaff.Shared;
 using GestaoColaboradores.Api.Infrastructure.Persistence;
+using GestaoColaboradores.Api.Infrastructure.Tenancy;
 using Microsoft.EntityFrameworkCore;
 
 namespace GestaoColaboradores.Api.Features.EventStaff.AddStaffFromCollaborators;
@@ -21,7 +22,7 @@ public sealed record AddStaffFromCollaboratorsResponse(int Added, int Skipped);
 /// Vincula colaboradores da base ao evento: copia nome e CPF para novas alocações (presença pendente, sem sala)
 /// e guarda a referência ao cadastro de origem.
 /// </summary>
-public sealed class AddStaffFromCollaboratorsCommandHandler(AppDbContext dbContext, TimeProvider clock, ILogger<AddStaffFromCollaboratorsCommandHandler> logger)
+public sealed class AddStaffFromCollaboratorsCommandHandler(AppDbContext dbContext, ITenantContext tenantContext, TimeProvider clock, ILogger<AddStaffFromCollaboratorsCommandHandler> logger)
 {
     /// <summary>Quantidade máxima de colaboradores por requisição.</summary>
     public const int MaxPerRequest = 100;
@@ -44,9 +45,12 @@ public sealed class AddStaffFromCollaboratorsCommandHandler(AppDbContext dbConte
         if (!role.IsSuccess)
             return Result<AddStaffFromCollaboratorsResponse>.Failure(role.ErrorMessage!, role.ErrorStatusCode);
 
-        var collaborators = await dbContext.Collaborators.AsNoTracking()
-            .Where(c => ids.Contains(c.Id))
-            .Select(c => new { c.Id, c.FullName, c.Cpf, c.PreferredRoleId })
+        // Só pessoas vinculadas ao tenant ativo (o vínculo é filtrado por tenant; a pessoa é global).
+        var collaborators = await (
+                from link in dbContext.TenantCollaborators.AsNoTracking()
+                join c in dbContext.Collaborators.AsNoTracking() on link.CollaboratorId equals c.Id
+                where ids.Contains(c.Id)
+                select new { c.Id, c.FullName, c.Cpf, link.PreferredRoleId })
             .ToListAsync(cancellationToken);
         if (collaborators.Count != ids.Count)
             return Result<AddStaffFromCollaboratorsResponse>.Failure("Colaborador da base não encontrado. Atualize a lista e tente novamente.", 404);
@@ -64,7 +68,7 @@ public sealed class AddStaffFromCollaboratorsCommandHandler(AppDbContext dbConte
         foreach (var collaborator in collaborators.Where(c => !alreadyInEvent.Contains(c.Cpf.Value)))
         {
             var data = new StaffAssignmentData(collaborator.FullName, collaborator.Cpf.Value, request.RoleId ?? collaborator.PreferredRoleId, null, null);
-            var created = EventStaffMember.Create(eventId, data, now, collaborator.Id);
+            var created = EventStaffMember.Create(tenantContext.RequireTenantId(), eventId, data, now, collaborator.Id);
             if (!created.IsSuccess)
                 return Result<AddStaffFromCollaboratorsResponse>.Failure(created.ErrorMessage!, created.ErrorStatusCode);
             dbContext.EventStaffMembers.Add(created.Value);

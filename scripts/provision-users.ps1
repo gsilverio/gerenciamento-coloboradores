@@ -1,12 +1,14 @@
 <#
 .SYNOPSIS
-    Cria usuários na API em execução (ex.: contêiner de produção) e já define a senha escolhida, sem troca pendente.
+    Cria ADMINISTRADORES DA PLATAFORMA na API em execução e já define a senha escolhida, sem troca pendente.
 
 .DESCRIPTION
     Usa os próprios endpoints da API: POST /api/v1/users (com X-Provisioning-Key), login com a senha inicial
     aleatória e troca para a senha informada. Nenhuma senha fica no repositório: ela é lida de -Password,
     da variável USERS_PASSWORD ou de TEST_USER_PASSWORD em .env.local (ignorado pelo Git).
     Usuário já existente é ignorado (409). Depois de provisionar, deixe PROVISIONING_KEY vazia e recrie o contêiner.
+    Desde o multi-tenant (16/11/2026) o provisionamento cria só administradores da plataforma, sem acesso a empresas;
+    usuários de empresa são incluídos por POST /api/v1/tenant/members (Owner/Admin) ou pela plataforma.
 
 .EXAMPLE
     powershell -File scripts/provision-users.ps1 -BaseUrl http://localhost:8080 -ProvisioningKey $env:PROVISIONING_KEY
@@ -21,7 +23,8 @@ param(
 $ErrorActionPreference = 'Stop'
 $root = [System.IO.Path]::GetFullPath((Join-Path $PSScriptRoot '..'))
 
-# Usuários de produção: e-mail e nome de exibição.
+# Administradores da plataforma: e-mail e nome de exibição. Os e-mails abaixo já existem em produção como Owners da
+# Coordenação Yuri (o script os ignora com 409); para tornar um deles administrador da plataforma, ver docs/planejamento-multi-tenant.md.
 # Acentos via [char]: o Windows PowerShell 5.1 lê .ps1 sem BOM como Windows-1252 e corromperia o literal ("SilvÃ©rio").
 $users = @(
     @{ Email = 'gsilverio@teste'; DisplayName = "Guilherme Silv$([char]0x00E9)rio" },

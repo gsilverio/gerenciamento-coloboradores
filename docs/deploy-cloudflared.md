@@ -98,22 +98,33 @@ Pelo navegador (de preferência em outra rede, ex.: 4G do celular):
 - [ ] **Backup do banco** (rotina semanal, guardando fora da máquina):
 
   ```bash
+  docker compose exec -T db pg_dump -U gestao_colaboradores -Fc gestao_colaboradores > backups/db-$(date +%F).dump
   docker run --rm -v gestao-colaboradores_app-data:/data -v "$PWD":/backup busybox tar czf /backup/app-data-$(date +%F).tgz -C /data .
   ```
 
-  O arquivo inclui o SQLite e as chaves dos tokens; trate-o como dado sensível.
+  O dump tem os dados pessoais e o `app-data` tem as chaves dos tokens; trate os dois como dado sensível.
 - [ ] **Restaurar um backup** (com a aplicação parada):
 
   ```bash
   docker compose stop app
+  docker compose exec -T db pg_restore -U gestao_colaboradores -d gestao_colaboradores --clean --if-exists < backups/db-AAAA-MM-DD.dump
   docker run --rm -v gestao-colaboradores_app-data:/data -v "$PWD":/backup busybox sh -c "rm -rf /data/* && tar xzf /backup/app-data-AAAA-MM-DD.tgz -C /data"
   docker compose start app
   ```
 
+- [ ] **Migração do SQLite (uma vez):** ver [migracao-postgresql.md](migracao-postgresql.md).
+
 - [ ] **Atualizar a versão:** `git pull` → `docker compose up -d --build`. As migrations rodam na subida; o volume preserva os dados. Faça um backup antes de atualizar.
 - [ ] **Logs:** `docker compose logs app --tail 100` e `docker compose logs tunnel --tail 50` (rotação automática de 10 MB × 5 arquivos).
-- [ ] **Criar usuário depois:** preencha `PROVISIONING_KEY`, `docker compose up -d`, crie pelo Swagger (Authorize → ProvisioningKey) ou pelo `scripts/provision-users.ps1`, depois esvazie a chave e rode `docker compose up -d` de novo.
-- [ ] **Desativar usuário:** SQL no README › Autenticação (executar no banco do volume com o `app` parado).
+- [ ] **Primeira atualização para o multi-tenant (uma vez):** faça o backup acima; se a produção ainda estiver no SQLite, siga primeiro a migração do item anterior (ela já aplica o multi-tenant); senão, `git pull` e `docker compose up -d --build`. A migration `AddTenancy` coloca os dados atuais na empresa **Coordenação Yuri** e torna os usuários existentes responsáveis por ela. Ninguém nasce administrador da plataforma; para promover um usuário existente:
+
+  ```bash
+  docker compose exec -T db psql -U gestao_colaboradores -d gestao_colaboradores -c "UPDATE \"users\" SET \"IsPlatformAdmin\" = TRUE WHERE \"NormalizedEmail\" = UPPER('pessoa@exemplo.com');"
+  ```
+
+  A pessoa recarrega a página e passa a ver **Plataforma** no menu da conta. Links antigos `/trabalhe-conosco` continuam funcionando (redirecionam para `/t/coordenacao-yuri/trabalhe-conosco`).
+- [ ] **Criar usuários:** pela interface — **Plataforma → Empresas** (empresa nova com o primeiro responsável, ou "Incluir usuário") e **Usuários da empresa** (responsável/administrador). O provisionamento (`PROVISIONING_KEY` + `scripts/provision-users.ps1`) só é necessário para criar o primeiro administrador da plataforma; esvazie a chave depois.
+- [ ] **Desativar usuário, redefinir senha ou desbloquear login:** **Plataforma → Usuários** (todas as empresas) ou **Usuários da empresa** (só o acesso àquela empresa; senha só de quem pertence apenas a ela).
 
 ## 8. Reutilizar o túnel para outros projetos
 
@@ -171,3 +182,4 @@ Um único túnel da Cloudflare aceita vários hostnames (regras de `ingress`). P
 | Login funciona, mas F5 volta ao login | Acesso por HTTP em vez de HTTPS | Use sempre `https://`; confirme **Always Use HTTPS** no painel. |
 | Todos recebem "Muitas tentativas" juntos | IP real não chega à aplicação | Mantenha `TRUSTED_PROXY_NETWORK` com a faixa do Docker (`172.16.0.0/12`). |
 | Sessões caem após atualizar | Volume removido ou recriado | Nunca use `docker compose down -v`; restaure o backup do `app-data`. |
+| `app` não sobe: "required variable POSTGRES_PASSWORD" | `.env` sem a senha do banco | Preencha `POSTGRES_PASSWORD` (só letras e números). |

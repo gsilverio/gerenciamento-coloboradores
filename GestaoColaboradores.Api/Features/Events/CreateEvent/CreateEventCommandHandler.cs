@@ -2,6 +2,7 @@ using GestaoColaboradores.Api.Common.Results;
 using GestaoColaboradores.Api.Domain.Events;
 using GestaoColaboradores.Api.Features.Events.Shared;
 using GestaoColaboradores.Api.Infrastructure.Persistence;
+using GestaoColaboradores.Api.Infrastructure.Tenancy;
 
 namespace GestaoColaboradores.Api.Features.Events.CreateEvent;
 
@@ -12,12 +13,12 @@ namespace GestaoColaboradores.Api.Features.Events.CreateEvent;
 public sealed record CreateEventRequest(string? Name, DateOnly Date, string? Location);
 
 /// <summary>Cadastra um evento.</summary>
-public sealed class CreateEventCommandHandler(AppDbContext dbContext, TimeProvider clock, ILogger<CreateEventCommandHandler> logger)
+public sealed class CreateEventCommandHandler(AppDbContext dbContext, ITenantContext tenantContext, TimeProvider clock, ILogger<CreateEventCommandHandler> logger)
 {
     /// <summary>Valida e persiste o evento.</summary>
     public async Task<Result<EventResponse>> HandleAsync(CreateEventRequest request, CancellationToken cancellationToken)
     {
-        var created = Event.Create(request.Name, request.Date, request.Location, clock.GetUtcNow());
+        var created = Event.Create(tenantContext.RequireTenantId(), request.Name, request.Date, request.Location, clock.GetUtcNow());
         if (!created.IsSuccess)
             return Result<EventResponse>.Failure(created.ErrorMessage!, created.ErrorStatusCode);
 

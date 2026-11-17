@@ -7,7 +7,7 @@ const anonymous: AuthState = { status: 'anonymous', user: null }
 
 /**
  * Estado da sessão: ao abrir, tenta recuperar a sessão pelo cookie de refresh; depois acompanha
- * expirações detectadas pelo cliente HTTP (renovação recusada) e expõe entrar, sair e trocar senha.
+ * expirações detectadas pelo cliente HTTP (renovação recusada) e expõe entrar, sair, trocar senha e trocar de empresa.
  */
 export function useAuthSession(): AuthContextValue {
   const [state, setState] = useState<AuthState>({ status: 'loading', user: null })
@@ -48,5 +48,13 @@ export function useAuthSession(): AuthContextValue {
     setState({ status: 'authenticated', user: await authService.getCurrentUser() })
   }, [])
 
-  return useMemo(() => ({ state, signIn, signOut, changePassword }), [state, signIn, signOut, changePassword])
+  const switchTenant = useCallback(async (tenantId: string) => {
+    await authService.switchTenant(tenantId)
+    setState({ status: 'authenticated', user: await authService.getCurrentUser() })
+  }, [])
+
+  return useMemo(
+    () => ({ state, signIn, signOut, changePassword, switchTenant }),
+    [state, signIn, signOut, changePassword, switchTenant],
+  )
 }

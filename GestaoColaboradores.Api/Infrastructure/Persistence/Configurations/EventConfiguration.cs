@@ -1,4 +1,5 @@
 using GestaoColaboradores.Api.Domain.Events;
+using GestaoColaboradores.Api.Domain.Tenants;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 
@@ -15,7 +16,8 @@ internal sealed class EventConfiguration : IEntityTypeConfiguration<Event>
         builder.Property(x => x.NormalizedName).HasMaxLength(Event.NameMaxLength).IsRequired();
         builder.Property(x => x.Location).HasMaxLength(Event.LocationMaxLength);
         builder.Property(x => x.Version).IsConcurrencyToken();
-        builder.HasIndex(x => x.Date);
-        builder.HasIndex(x => x.NormalizedName);
+        builder.HasOne<Tenant>().WithMany().HasForeignKey(x => x.TenantId).OnDelete(DeleteBehavior.Restrict);
+        builder.HasIndex(x => new { x.TenantId, x.Date });
+        builder.HasIndex(x => new { x.TenantId, x.NormalizedName });
     }
 }

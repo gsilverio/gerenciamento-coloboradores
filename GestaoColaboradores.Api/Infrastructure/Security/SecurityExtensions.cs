@@ -109,8 +109,9 @@ internal static class SecurityExtensions
                     headers.ContentSecurityPolicy = SpaHostingExtensions.IsBackendPath(context.Request.Path)
                         ? ApiContentSecurityPolicy
                         : SpaContentSecurityPolicy;
-                if (context.Request.Path.StartsWithSegments("/api/v1/auth") || context.Request.Path.StartsWithSegments("/api/v1/users")
-                    || context.Request.Path.StartsWithSegments("/api/v1/collaborators"))
+                // Toda resposta da API pode trazer dado pessoal (CPF da equipe, e-mails, base de colaboradores) ou de sessão:
+                // nenhuma fica em cache do navegador ou de intermediários.
+                if (context.Request.Path.StartsWithSegments("/api"))
                 {
                     headers.CacheControl = "no-store";
                     headers.Pragma = "no-cache";

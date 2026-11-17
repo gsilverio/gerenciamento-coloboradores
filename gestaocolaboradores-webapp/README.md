@@ -28,9 +28,11 @@ O build de produção injeta uma Content-Security-Policy restritiva em `index.ht
 ## Estrutura
 
 - `src/features/{feature}/` — páginas, componentes, hooks, serviços e tipos de cada fluxo.
-- `src/features/auth/` — login, troca de senha, sessão (`AuthProvider`, `RequireAuth`).
+- `src/features/auth/` — login, troca de senha, escolha e troca de empresa (`/select-tenant`), sessão (`AuthProvider`, `RequireAuth`) e nomes dos papéis.
+- `src/features/tenant-members/` — usuários da empresa ativa (`/users`, Responsável e Administrador).
+- `src/features/platform/` — administração da plataforma (`/platform/tenants` e `/platform/users`, administrador da plataforma).
 - `src/features/events/` — eventos e colaboradores do evento; `src/features/roles/` — catálogo de funções.
-- `src/features/collaborators/` — Trabalhe Conosco (rota pública `/trabalhe-conosco`), base de colaboradores e diálogo "Vincular da base" usado no evento.
+- `src/features/collaborators/` — Trabalhe Conosco (rota pública `/t/:slug/trabalhe-conosco`; `/trabalhe-conosco` redireciona para a Coordenação Yuri), base de colaboradores e diálogo "Vincular da base" usado no evento.
 - `src/components/` — componentes compartilhados (`AppLayout`, `PagedDataGrid`, `EditableCell`, `DatePicker`, `ConfirmDialog`, `FormField`, `ErrorAlert`) e kit Metronic em `data-grid/` e `ui/`.
 - `src/services/http.ts` — cliente Axios único com normalização de ProblemDetails, rede, timeout e cancelamento.
 - `src/hooks/` — consultas canceláveis/paginadas (`useRemote`, `usePagedRemote`) e `useDebouncedValue`.

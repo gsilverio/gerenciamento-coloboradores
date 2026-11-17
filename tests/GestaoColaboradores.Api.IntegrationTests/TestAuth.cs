@@ -69,19 +69,4 @@ public static class TestAuth
         request.Headers.Add("Cookie", $"{RefreshCookie}={refreshToken}");
         return clientWithoutCookies.SendAsync(request);
     }
-
-    /// <summary>Provisiona um usuário e faz login com a senha inicial; devolve e-mail e access token (troca de senha pendente).</summary>
-    public static async Task<(string Email, string AccessToken)> CreatePendingUserAsync(HttpClient client)
-    {
-        var email = NewEmail();
-        (await ProvisionAsync(client, email)).EnsureSuccessStatusCode();
-        return (email, await ReadAccessTokenAsync(await LoginAsync(client, email, InitialPassword)));
-    }
-
-    /// <summary>Provisiona um usuário, conclui a troca de senha e devolve o access token liberado.</summary>
-    public static async Task<string> CreateReadyUserAsync(HttpClient client)
-    {
-        var (_, pendingToken) = await CreatePendingUserAsync(client);
-        return await ReadAccessTokenAsync(await ChangePasswordAsync(client, pendingToken, InitialPassword, ChosenPassword));
-    }
 }

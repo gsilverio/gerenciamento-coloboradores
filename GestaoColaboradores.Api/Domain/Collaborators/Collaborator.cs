@@ -6,11 +6,17 @@ namespace GestaoColaboradores.Api.Domain.Collaborators;
 
 /// <summary>
 /// Pessoa da base de colaboradores, cadastrada pelo próprio interessado no "Trabalhe Conosco".
+/// É **global** (CPF único no sistema todo) e compartilhada entre tenants: cada tenant só a enxerga pelo
+/// <see cref="TenantCollaborator"/>, que guarda a função de interesse e o aceite dado àquele tenant.
+/// Os dados pessoais pertencem ao tenant que fez o primeiro cadastro (<see cref="OwnerTenantId"/>).
 /// Não pertence a nenhum evento: ao ser vinculada, seus dados são copiados para uma alocação do evento,
-/// que guarda a referência a este cadastro. O CPF é único na base.
+/// que guarda a referência a este cadastro.
 /// </summary>
 public sealed class Collaborator
 {
+    /// <summary>Mensagem quando o aceite do uso dos dados não foi marcado.</summary>
+    public const string ConsentRequired = "É preciso concordar com o uso dos dados para concluir o cadastro.";
+
     /// <summary>Tamanho máximo do nome completo.</summary>
     public const int FullNameMaxLength = 150;
 
@@ -41,14 +47,14 @@ public sealed class Collaborator
     /// <summary>Nome normalizado para busca.</summary>
     public string NormalizedName { get; private set; }
 
-    /// <summary>CPF (11 dígitos), único na base.</summary>
+    /// <summary>Tenant que fez o primeiro cadastro; só ele altera os dados pessoais.</summary>
+    public Guid OwnerTenantId { get; private set; }
+
+    /// <summary>CPF (11 dígitos), único na base global.</summary>
     public Cpf Cpf { get; private set; }
 
     /// <summary>Telefone/WhatsApp com DDD.</summary>
     public Phone Phone { get; private set; }
-
-    /// <summary>Função de interesse (catálogo), quando informada.</summary>
-    public Guid? PreferredRoleId { get; private set; }
 
     /// <summary>CEP (8 dígitos).</summary>
     public string PostalCode { get; private set; }
@@ -77,9 +83,6 @@ public sealed class Collaborator
     /// <summary>Observação do próprio colaborador (experiência, disponibilidade...).</summary>
     public string? Notes { get; private set; }
 
-    /// <summary>Instante (UTC) em que o colaborador aceitou o uso dos dados para convocação.</summary>
-    public DateTimeOffset ConsentAcceptedAt { get; private set; }
-
     /// <summary>Token de concorrência renovado a cada alteração.</summary>
     public Guid Version { get; private set; }
 
@@ -90,10 +93,11 @@ public sealed class Collaborator
     public DateTimeOffset UpdatedAt { get; private set; }
 
     /// <summary>
-    /// Registra o autocadastro. Exige o aceite do uso dos dados; a existência da função de interesse
-    /// e a unicidade do CPF são verificadas pelo handler.
+    /// Valida o autocadastro e cria a pessoa, pertencente a <paramref name="ownerTenantId"/>. Exige o aceite do uso
+    /// dos dados; a função de interesse e o aceite ficam no <see cref="TenantCollaborator"/> criado pelo handler,
+    /// que também verifica a existência da função e a unicidade do CPF.
     /// </summary>
-    public static Result<Collaborator> SignUp(CollaboratorData data, bool consentAccepted, DateTimeOffset now)
+    public static Result<Collaborator> SignUp(Guid ownerTenantId, CollaboratorData data, bool consentAccepted, DateTimeOffset now)
     {
         var fullName = SearchText.CollapseSpacesOrNull(data.FullName);
         if (fullName is null)
@@ -121,7 +125,9 @@ public sealed class Collaborator
             return Result<Collaborator>.Failure($"A observação deve ter no máximo {NotesMaxLength} caracteres.", 400);
 
         if (!consentAccepted)
-            return Result<Collaborator>.Failure("É preciso concordar com o uso dos dados para concluir o cadastro.", 400);
+            return Result<Collaborator>.Failure(ConsentRequired, 400);
+        if (ownerTenantId == Guid.Empty)
+            throw new ArgumentException("Tenant obrigatório.", nameof(ownerTenantId));
 
         var place = address.Value;
         return Result<Collaborator>.Success(new Collaborator
@@ -131,7 +137,7 @@ public sealed class Collaborator
             NormalizedName = SearchText.Normalize(fullName),
             Cpf = cpf.Value,
             Phone = phone.Value,
-            PreferredRoleId = data.PreferredRoleId,
+            OwnerTenantId = ownerTenantId,
             PostalCode = place.PostalCode,
             Street = place.Street,
             Number = place.Number,
@@ -141,7 +147,6 @@ public sealed class Collaborator
             NormalizedCity = place.NormalizedCity,
             State = place.State,
             Notes = notes,
-            ConsentAcceptedAt = now,
             Version = Guid.CreateVersion7(),
             CreatedAt = now,
             UpdatedAt = now,

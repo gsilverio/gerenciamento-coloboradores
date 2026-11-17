@@ -1,3 +1,4 @@
+using GestaoColaboradores.Api.Infrastructure.Tenancy;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Design;
 
@@ -21,9 +22,13 @@ internal sealed class AppDbContextFactory : IDesignTimeDbContextFactory<AppDbCon
             .AddJsonFile($"appsettings.{environment}.json", optional: true)
             .AddEnvironmentVariables()
             .Build();
-        if (!PersistenceExtensions.TryResolveConnectionString(configuration["Persistence:ConnectionString"], projectDirectory, out var connectionString))
+        var connectionString = configuration["Persistence:ConnectionString"];
+        if (!PersistenceExtensions.IsValidConnectionString(connectionString))
             throw new InvalidOperationException("Configure Persistence:ConnectionString ou Persistence__ConnectionString para executar o EF CLI.");
 
-        return new AppDbContext(new DbContextOptionsBuilder<AppDbContext>().UseSqlite(connectionString).Options);
+        var options = new DbContextOptionsBuilder<AppDbContext>();
+        options.UseAppPostgres(connectionString!);
+        // Sem tenant: o EF CLI só lê o modelo e aplica migrations.
+        return new AppDbContext(options.Options, new TenantContext());
     }
 }

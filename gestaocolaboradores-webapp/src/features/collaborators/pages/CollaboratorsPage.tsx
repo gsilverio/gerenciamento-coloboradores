@@ -9,6 +9,7 @@ import { Label } from '../../../components/ui/label'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '../../../components/ui/select'
 import { useDebouncedValue } from '../../../hooks/useDebouncedValue'
 import { usePagedRemote, useRemote } from '../../../hooks/useRemote'
+import { useAuth } from '../../auth/hooks/useAuth'
 import { formatCpf } from '../../events/format'
 import { listRoleOptions } from '../../events/services/eventsService'
 import { CollaboratorDetailsDialog } from '../components/CollaboratorDetailsDialog'
@@ -32,14 +33,17 @@ export function CollaboratorsPage() {
   const debouncedSearch = useDebouncedValue(search)
   const debouncedCity = useDebouncedValue(city)
   const roles = useRemote('roles', (signal) => listRoleOptions(signal))
+  const { state: auth } = useAuth()
+  // Link do Trabalhe Conosco da empresa ativa (sem empresa ativa, não há link a divulgar).
+  const signUpSlug = auth.status === 'authenticated' ? auth.user.activeTenant?.slug : undefined
 
   const filters = { search: debouncedSearch, preferredRoleId: roleId, city: debouncedCity, state }
   const collaborators = usePagedRemote(JSON.stringify(filters), (pagination, signal) => listCollaborators(filters, pagination, signal))
   const filtered = search !== '' || roleId !== null || city !== '' || state !== null
 
-  const copyLink = async () => {
+  const copyLink = async (slug: string) => {
     try {
-      await navigator.clipboard.writeText(`${window.location.origin}/trabalhe-conosco`)
+      await navigator.clipboard.writeText(`${window.location.origin}/t/${encodeURIComponent(slug)}/trabalhe-conosco`)
       setCopied(true)
       window.setTimeout(() => setCopied(false), 2500)
     } catch {
@@ -56,10 +60,12 @@ export function CollaboratorsPage() {
             Pessoas cadastradas pelo Trabalhe Conosco. Para escalar alguém, use "Vincular da base" na tela do evento.
           </p>
         </div>
-        <Button type="button" variant="outline" onClick={() => void copyLink()}>
-          {copied ? <Check /> : <Link2 />}
-          <span aria-live="polite">{copied ? 'Link copiado' : 'Copiar link do cadastro'}</span>
-        </Button>
+        {signUpSlug && (
+          <Button type="button" variant="outline" onClick={() => void copyLink(signUpSlug)}>
+            {copied ? <Check /> : <Link2 />}
+            <span aria-live="polite">{copied ? 'Link copiado' : 'Copiar link do cadastro'}</span>
+          </Button>
+        )}
       </header>
 
       <section aria-label="Filtros da base" className="grid items-end gap-3 rounded-xl border border-line bg-surface px-4 py-3 shadow-xs sm:grid-cols-3">

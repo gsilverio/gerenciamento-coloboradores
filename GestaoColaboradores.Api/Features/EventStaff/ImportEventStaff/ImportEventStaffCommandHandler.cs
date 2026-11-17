@@ -4,6 +4,7 @@ using GestaoColaboradores.Api.Domain.People;
 using GestaoColaboradores.Api.Features.Events.Shared;
 using GestaoColaboradores.Api.Features.EventStaff.Shared;
 using GestaoColaboradores.Api.Infrastructure.Persistence;
+using GestaoColaboradores.Api.Infrastructure.Tenancy;
 using Microsoft.EntityFrameworkCore;
 
 namespace GestaoColaboradores.Api.Features.EventStaff.ImportEventStaff;
@@ -26,7 +27,7 @@ public sealed record ImportEventStaffResponse(int Imported, int Skipped, int Inv
 /// Linhas válidas são gravadas juntas; inválidas e repetidas são relatadas sem interromper a importação.
 /// A função fica vazia para ser atribuída depois.
 /// </summary>
-public sealed class ImportEventStaffCommandHandler(AppDbContext dbContext, TimeProvider clock, ILogger<ImportEventStaffCommandHandler> logger)
+public sealed class ImportEventStaffCommandHandler(AppDbContext dbContext, ITenantContext tenantContext, TimeProvider clock, ILogger<ImportEventStaffCommandHandler> logger)
 {
     /// <summary>Tamanho máximo do arquivo.</summary>
     public const long MaxFileBytes = 5 * 1024 * 1024;
@@ -73,7 +74,7 @@ public sealed class ImportEventStaffCommandHandler(AppDbContext dbContext, TimeP
         foreach (var row in rows)
         {
             var cpf = RecoverLeadingZeros(row.Cpf);
-            var created = EventStaffMember.Create(eventId, new StaffAssignmentData(row.Name, cpf, null, null, null), now);
+            var created = EventStaffMember.Create(tenantContext.RequireTenantId(), eventId, new StaffAssignmentData(row.Name, cpf, null, null, null), now);
             if (!created.IsSuccess)
             {
                 invalid++;

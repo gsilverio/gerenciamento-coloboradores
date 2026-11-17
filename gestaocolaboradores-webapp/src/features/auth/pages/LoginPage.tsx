@@ -1,6 +1,6 @@
-import { AlertCircle, ArrowRight, HandHeart, Info, Loader2, LogIn } from 'lucide-react'
+import { AlertCircle, Info, Loader2, LogIn } from 'lucide-react'
 import { useRef, useState, type FormEvent } from 'react'
-import { Link, Navigate, useLocation } from 'react-router-dom'
+import { Navigate, useLocation } from 'react-router-dom'
 import { ErrorAlert } from '../../../components/ErrorAlert'
 import { FormField } from '../../../components/FormField'
 import { Button } from '../../../components/ui/button'
@@ -114,17 +114,6 @@ export function LoginPage() {
         <Info aria-hidden="true" className="mt-0.5 size-3.5 shrink-0" />
         Esqueceu a senha ou precisa de acesso? Fale com o responsável pelo sistema.
       </p>
-      <Link
-        to="/trabalhe-conosco"
-        className="group mt-4 flex min-h-11 items-center gap-3 rounded-lg border border-line bg-canvas px-3 py-2.5 text-sm hover:border-brand/40 hover:bg-soft focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
-      >
-        <HandHeart aria-hidden="true" className="size-5 shrink-0 text-brand" />
-        <span className="min-w-0 flex-1">
-          <span className="block font-semibold text-ink">Trabalhe conosco</span>
-          <span className="block text-xs text-muted-foreground">Quer atuar nos nossos eventos? Faça seu cadastro.</span>
-        </span>
-        <ArrowRight aria-hidden="true" className="size-4 shrink-0 text-muted-foreground transition-transform group-hover:translate-x-0.5 motion-reduce:transition-none" />
-      </Link>
     </AuthShell>
   )
 }

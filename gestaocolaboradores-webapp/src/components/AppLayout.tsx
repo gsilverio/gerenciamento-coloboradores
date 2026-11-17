@@ -1,11 +1,18 @@
-import { BriefcaseBusiness, CalendarDays, ChevronDown, Contact, KeyRound, LogOut, Users, type LucideIcon } from 'lucide-react'
+import { Building2, BriefcaseBusiness, CalendarDays, Check, ChevronDown, Contact, KeyRound, LogOut, ShieldCheck, UserCog, Users, type LucideIcon } from 'lucide-react'
 import { useState } from 'react'
-import { Link, NavLink, Outlet } from 'react-router-dom'
+import { Link, NavLink, Outlet, useNavigate } from 'react-router-dom'
 import { useAuth } from '../features/auth/hooks/useAuth'
+import { canManageMembers, tenantRoleLabels } from '../features/auth/roles'
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from './ui/dropdown-menu'
 
-/** Estrutura global: cabeçalho fixo com marca, navegação e menu da conta; conteúdo abaixo. */
+/**
+ * Estrutura global: cabeçalho fixo com marca, navegação, seletor de empresa (2+ empresas) e menu da conta; conteúdo
+ * abaixo. O conteúdo é remontado ao trocar de empresa, descartando estados e consultas da empresa anterior.
+ */
 export function AppLayout() {
+  const { state } = useAuth()
+  const user = state.status === 'authenticated' ? state.user : null
+  const tenantKey = user?.activeTenant?.id ?? 'no-tenant'
   return (
     <div className="flex min-h-dvh flex-col">
       <header className="sticky top-0 z-30 border-b border-line bg-surface/95 shadow-xs backdrop-blur supports-[backdrop-filter]:bg-surface/85">
@@ -22,32 +29,43 @@ export function AppLayout() {
           </Link>
 
           <nav aria-label="Navegação principal" className="flex h-full items-stretch gap-2 sm:gap-6">
-            <NavItem to="/events" icon={CalendarDays} label="Eventos" />
-            <NavItem to="/collaborators" icon={Contact} label="Base" />
-            <NavItem to="/roles" icon={BriefcaseBusiness} label="Funções" />
+            {user?.activeTenant ? (
+              <>
+                <NavItem to="/events" icon={CalendarDays} label="Eventos" />
+                <NavItem to="/collaborators" icon={Contact} label="Base" />
+                <NavItem to="/roles" icon={BriefcaseBusiness} label="Funções" />
+              </>
+            ) : (
+              user?.isPlatformAdmin && <NavItem to="/platform" icon={ShieldCheck} label="Plataforma" />
+            )}
           </nav>
 
-          <div className="flex justify-end">
+          <div className="flex items-center justify-end gap-1">
+            <TenantSwitcher />
             <AccountMenu />
           </div>
         </div>
       </header>
 
       <main className="mx-auto w-full min-w-0 max-w-[1600px] flex-1 p-4 md:p-6">
-        <Outlet />
+        <Outlet key={tenantKey} />
       </main>
     </div>
   )
 }
 
-/** Link de navegação com indicador inferior na página atual (não depende só da cor: há barra e peso). */
+/**
+ * Link de navegação com indicador inferior na página atual (não depende só da cor: há barra e peso). No celular mostra
+ * só o ícone, com o nome mantido para leitores de tela e no `title`, para caber ao lado do seletor de empresa.
+ */
 function NavItem({ to, icon: Icon, label }: { to: string; icon: LucideIcon; label: string }) {
   return (
     <NavLink
       to={to}
+      title={label}
       className={({ isActive }) =>
         [
-          'relative inline-flex min-w-24 items-center justify-center gap-2 px-2 text-sm transition-colors',
+          'relative inline-flex min-w-11 items-center sm:min-w-24 justify-center gap-2 px-2 text-sm transition-colors',
           'focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-focus',
           isActive ? 'font-semibold text-brand-strong' : 'font-medium text-muted-foreground hover:text-ink',
         ].join(' ')
@@ -56,7 +74,7 @@ function NavItem({ to, icon: Icon, label }: { to: string; icon: LucideIcon; labe
       {({ isActive }) => (
         <>
           <Icon aria-hidden="true" className="size-4" />
-          {label}
+          <span className="sr-only sm:not-sr-only">{label}</span>
           <span
             aria-hidden="true"
             className={`absolute inset-x-0 -bottom-px h-0.5 rounded-full transition-colors ${isActive ? 'bg-brand' : 'bg-transparent'}`}
@@ -83,6 +101,64 @@ function Avatar({ name, size = 'sm' }: { name: string; size?: 'sm' | 'lg' }) {
     >
       {initials(name)}
     </span>
+  )
+}
+
+/**
+ * Empresa ativa da aba, com troca entre as empresas do usuário (só com 2+). Trocar volta para Eventos; se a empresa
+ * deixou de estar acessível, leva à escolha.
+ */
+function TenantSwitcher() {
+  const { state, switchTenant } = useAuth()
+  const navigate = useNavigate()
+  const [switching, setSwitching] = useState(false)
+  if (state.status !== 'authenticated' || state.user.tenants.length < 2) return null
+  const { activeTenant, tenants } = state.user
+
+  const choose = async (tenantId: string) => {
+    if (switching || tenantId === activeTenant?.id) return
+    setSwitching(true)
+    try {
+      await switchTenant(tenantId)
+      navigate('/events')
+    } catch {
+      navigate('/select-tenant')
+    } finally {
+      setSwitching(false)
+    }
+  }
+
+  return (
+    <DropdownMenu>
+      <DropdownMenuTrigger
+        className="group inline-flex h-11 min-w-11 max-w-56 items-center justify-center gap-2 rounded-md px-2 text-sm hover:bg-canvas focus-visible:outline-2 focus-visible:outline-focus data-[state=open]:bg-canvas md:px-3"
+        aria-label={activeTenant ? `Empresa atual: ${activeTenant.name}. Trocar empresa` : 'Escolher empresa'}
+        aria-busy={switching}
+        disabled={switching}
+      >
+        <Building2 aria-hidden="true" className="size-4 shrink-0 text-brand" />
+        <span className="hidden min-w-0 truncate font-medium text-ink md:inline">{activeTenant?.name ?? 'Escolher empresa'}</span>
+        <ChevronDown
+          aria-hidden="true"
+          className="hidden size-4 shrink-0 text-muted-foreground transition-transform group-data-[state=open]:rotate-180 motion-reduce:transition-none md:block"
+        />
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="end" sideOffset={8} className="w-72 rounded-lg border-line p-1.5 shadow-lg">
+        <DropdownMenuLabel className="px-2 py-1.5 text-xs font-medium text-muted-foreground">Trocar empresa</DropdownMenuLabel>
+        {tenants.map((tenant) => {
+          const active = tenant.id === activeTenant?.id
+          return (
+            <DropdownMenuItem key={tenant.id} className="min-h-11 cursor-pointer gap-3 px-2.5" onSelect={() => void choose(tenant.id)}>
+              <span className="min-w-0 flex-1">
+                <span className={`block truncate text-sm text-ink ${active ? 'font-semibold' : ''}`}>{tenant.name}</span>
+                <span className="block text-xs text-muted-foreground">{tenantRoleLabels[tenant.role]}</span>
+              </span>
+              {active && <Check aria-label="Empresa atual" className="size-4 text-success" />}
+            </DropdownMenuItem>
+          )
+        })}
+      </DropdownMenuContent>
+    </DropdownMenu>
   )
 }
 
@@ -118,7 +194,29 @@ function AccountMenu() {
             <span className="block truncate text-xs text-muted-foreground">{user.email}</span>
           </span>
         </DropdownMenuLabel>
+        {user.activeTenant && (
+          <p className="px-2 pb-2 text-xs text-muted-foreground">
+            {user.activeTenant.name} · {tenantRoleLabels[user.activeTenant.role]}
+          </p>
+        )}
         <DropdownMenuSeparator className="my-1 h-px bg-line" />
+        {canManageMembers(user) && (
+          <DropdownMenuItem asChild className="min-h-10 cursor-pointer gap-3 px-2.5">
+            <Link to="/users">
+              <UserCog aria-hidden="true" className="text-muted-foreground" />
+              Usuários da empresa
+            </Link>
+          </DropdownMenuItem>
+        )}
+        {user.isPlatformAdmin && (
+          <DropdownMenuItem asChild className="min-h-10 cursor-pointer gap-3 px-2.5">
+            <Link to="/platform/tenants">
+              <ShieldCheck aria-hidden="true" className="text-muted-foreground" />
+              Plataforma
+            </Link>
+          </DropdownMenuItem>
+        )}
+        {(canManageMembers(user) || user.isPlatformAdmin) && <DropdownMenuSeparator className="my-1 h-px bg-line" />}
         <DropdownMenuItem asChild className="min-h-10 cursor-pointer gap-3 px-2.5">
           <Link to="/change-password">
             <KeyRound aria-hidden="true" className="text-muted-foreground" />

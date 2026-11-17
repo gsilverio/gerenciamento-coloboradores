@@ -1,6 +1,7 @@
 using GestaoColaboradores.Api.Common.Results;
 using GestaoColaboradores.Api.Features.Auth.Shared;
 using GestaoColaboradores.Api.Infrastructure.Identity;
+using GestaoColaboradores.Api.Infrastructure.Tenancy;
 using Microsoft.AspNetCore.Identity;
 
 namespace GestaoColaboradores.Api.Features.Auth.Login;
@@ -19,12 +20,16 @@ public sealed class LoginCommandHandler(
     SignInManager<AppUser> signInManager,
     IPasswordHasher<AppUser> passwordHasher,
     AuthTokenService tokens,
+    TenantAccess tenantAccess,
     ILogger<LoginCommandHandler> logger)
 {
     private static readonly AppUser TimingUser = AppUser.Create("timing@invalid.local", "timing", DateTimeOffset.UnixEpoch);
     private static string? _timingHash;
 
-    /// <summary>Valida as credenciais e emite access e refresh token.</summary>
+    /// <summary>
+    /// Valida as credenciais e emite access e refresh token. Com exatamente um tenant acessível a sessão já entra nele;
+    /// com vários (ou nenhum), fica sem tenant até a escolha em <c>POST /auth/switch-tenant</c>.
+    /// </summary>
     public async Task<Result<IssuedTokens>> HandleAsync(LoginRequest request, CancellationToken cancellationToken)
     {
         if (string.IsNullOrWhiteSpace(request.Email) || string.IsNullOrEmpty(request.Password))
@@ -59,7 +64,8 @@ public sealed class LoginCommandHandler(
             return Result<IssuedTokens>.Failure(AuthMessages.InvalidCredentials, StatusCodes.Status401Unauthorized);
         }
 
+        var tenantId = await tenantAccess.ChooseForSessionAsync(user.Id, requestedTenantId: null, cancellationToken);
         logger.LogInformation("Usuário {UserId} autenticado", user.Id);
-        return Result<IssuedTokens>.Success(await tokens.IssueAsync(user));
+        return Result<IssuedTokens>.Success(await tokens.IssueAsync(user, tenantId));
     }
 }

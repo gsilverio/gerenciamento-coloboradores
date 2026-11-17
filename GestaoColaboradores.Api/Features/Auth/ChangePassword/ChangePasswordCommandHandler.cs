@@ -2,6 +2,7 @@ using System.Security.Claims;
 using GestaoColaboradores.Api.Common.Results;
 using GestaoColaboradores.Api.Features.Auth.Shared;
 using GestaoColaboradores.Api.Infrastructure.Identity;
+using GestaoColaboradores.Api.Infrastructure.Tenancy;
 using Microsoft.AspNetCore.Identity;
 
 namespace GestaoColaboradores.Api.Features.Auth.ChangePassword;
@@ -13,9 +14,10 @@ public sealed record ChangePasswordRequest(string? CurrentPassword, string? NewP
 
 /// <summary>
 /// Troca a senha do usuário autenticado e conclui a troca obrigatória do primeiro acesso.
-/// O Identity renova o security stamp, revogando as demais sessões; esta sessão recebe tokens novos.
+/// O Identity renova o security stamp, revogando as demais sessões; esta sessão recebe tokens novos, no mesmo tenant.
 /// </summary>
-public sealed class ChangePasswordCommandHandler(UserManager<AppUser> userManager, AuthTokenService tokens, ILogger<ChangePasswordCommandHandler> logger)
+public sealed class ChangePasswordCommandHandler(
+    UserManager<AppUser> userManager, AuthTokenService tokens, TenantAccess tenantAccess, ILogger<ChangePasswordCommandHandler> logger)
 {
     /// <summary>Valida a senha atual e as regras da nova senha.</summary>
     public async Task<Result<IssuedTokens>> HandleAsync(ChangePasswordRequest request, ClaimsPrincipal principal, CancellationToken cancellationToken)
@@ -41,7 +43,9 @@ public sealed class ChangePasswordCommandHandler(UserManager<AppUser> userManage
             return changed.ToFailure<IssuedTokens>();
         }
 
+        var currentTenant = Guid.TryParse(principal.FindFirstValue(AppClaimTypes.TenantId), out var tenant) ? tenant : (Guid?)null;
+        var tenantId = await tenantAccess.ChooseForSessionAsync(user.Id, currentTenant, cancellationToken);
         logger.LogInformation("Senha do usuário {UserId} alterada", user.Id);
-        return Result<IssuedTokens>.Success(await tokens.IssueAsync(user));
+        return Result<IssuedTokens>.Success(await tokens.IssueAsync(user, tenantId));
     }
 }

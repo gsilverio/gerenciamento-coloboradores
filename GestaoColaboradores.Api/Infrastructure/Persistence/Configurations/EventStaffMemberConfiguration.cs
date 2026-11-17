@@ -2,6 +2,7 @@ using GestaoColaboradores.Api.Domain.Collaborators;
 using GestaoColaboradores.Api.Domain.Events;
 using GestaoColaboradores.Api.Domain.People;
 using GestaoColaboradores.Api.Domain.Roles;
+using GestaoColaboradores.Api.Domain.Tenants;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 
@@ -23,18 +24,17 @@ internal sealed class EventStaffMemberConfiguration : IEntityTypeConfiguration<E
             .IsRequired();
         builder.Property(x => x.Room).HasMaxLength(EventStaffMember.RoomMaxLength);
         builder.Property(x => x.NormalizedRoom).HasMaxLength(EventStaffMember.RoomMaxLength);
-        builder.Property(x => x.Attendance).IsEnumText().IsRequired();
+        builder.Property(x => x.Attendance).IsRequired();
         builder.Property(x => x.Notes).HasMaxLength(EventStaffMember.NotesMaxLength);
         builder.Property(x => x.Version).IsConcurrencyToken();
-
-        builder.HasEnumCheck<EventStaffMember, AttendanceStatus>(nameof(EventStaffMember.Attendance));
 
         // Sem cascata: evento só é excluído vazio; função só é excluída sem alocações.
         builder.HasOne<Event>().WithMany().HasForeignKey(x => x.EventId).OnDelete(DeleteBehavior.Restrict);
         builder.HasOne<StaffRole>().WithMany().HasForeignKey(x => x.RoleId).OnDelete(DeleteBehavior.Restrict);
-        builder.HasIndex(x => new { x.EventId, x.Cpf }).IsUnique();
-        builder.HasIndex(x => new { x.EventId, x.NormalizedName });
-        builder.HasIndex(x => new { x.EventId, x.NormalizedRoom });
+        builder.HasOne<Tenant>().WithMany().HasForeignKey(x => x.TenantId).OnDelete(DeleteBehavior.Restrict);
+        builder.HasIndex(x => new { x.TenantId, x.EventId, x.Cpf }).IsUnique();
+        builder.HasIndex(x => new { x.TenantId, x.EventId, x.NormalizedName });
+        builder.HasIndex(x => new { x.TenantId, x.EventId, x.NormalizedRoom });
         builder.HasOne<Collaborator>().WithMany().HasForeignKey(x => x.CollaboratorId).OnDelete(DeleteBehavior.Restrict);
         builder.HasIndex(x => x.RoleId);
         builder.HasIndex(x => x.CollaboratorId);

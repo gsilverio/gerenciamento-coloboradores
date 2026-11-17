@@ -1,6 +1,7 @@
 using GestaoColaboradores.Api.Infrastructure.Http;
 using GestaoColaboradores.Api.Infrastructure.Identity;
 using GestaoColaboradores.Api.Infrastructure.Security;
+using GestaoColaboradores.Api.Infrastructure.Tenancy;
 
 namespace GestaoColaboradores.Api.Features.Users.CreateUser;
 
@@ -13,15 +14,17 @@ public static class CreateUserEndpoints
         v1.MapPost("/users", async (CreateUserRequest request, CreateUserCommandHandler handler, CancellationToken ct) =>
                 (await handler.HandleAsync(request, ct)).ToCreatedHttpResult())
             .AllowAnonymous()
+            .AllowWithoutTenant()
             .AllowPendingPasswordChange()
             .AddEndpointFilter<ProvisioningKeyFilter>()
             .RequireRateLimiting(SecurityExtensions.AuthRateLimitPolicy)
             .WithName("CreateUser")
             .WithTags("Usuários")
-            .WithSummary("Provisionar usuário")
+            .WithSummary("Provisionar administrador da plataforma")
             .WithDescription($"Uso exclusivo do desenvolvedor: exige o header {ProvisioningKeyFilter.HeaderName} com a chave configurada em " +
                              "Provisioning:Key (no Swagger, botão Authorize → ProvisioningKey). Sem chave configurada, responde 404. " +
-                             "O usuário nasce ativo e precisa trocar a senha inicial no primeiro acesso.")
+                             "Cria um administrador da plataforma (cria empresas e o primeiro Owner de cada uma), ativo e com troca de senha obrigatória " +
+                             "no primeiro acesso. Não dá acesso a empresas; usuários de empresa são criados em /tenant/members.")
             .Produces<CreateUserResponse>(StatusCodes.Status201Created)
             .ProducesProblem(StatusCodes.Status400BadRequest)
             .ProducesProblem(StatusCodes.Status401Unauthorized)

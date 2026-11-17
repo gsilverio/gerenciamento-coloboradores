@@ -1,5 +1,6 @@
 using GestaoColaboradores.Api.Common.Results;
 using GestaoColaboradores.Api.Common.Text;
+using GestaoColaboradores.Api.Domain.Tenants;
 
 namespace GestaoColaboradores.Api.Domain.Events;
 
@@ -7,7 +8,7 @@ namespace GestaoColaboradores.Api.Domain.Events;
 /// Evento (ex.: aplicação do ENEM em um local) ao qual salas e colaboradores são vinculados.
 /// Salas e colaboradores referenciam o evento por identidade.
 /// </summary>
-public sealed class Event
+public sealed class Event : ITenantOwned
 {
     /// <summary>Tamanho máximo do nome.</summary>
     public const int NameMaxLength = 150;
@@ -45,10 +46,15 @@ public sealed class Event
     /// <summary>Instante da última alteração (UTC).</summary>
     public DateTimeOffset UpdatedAt { get; private set; }
 
-    /// <summary>Cria um evento validado.</summary>
-    public static Result<Event> Create(string? name, DateOnly date, string? location, DateTimeOffset now)
+    /// <inheritdoc />
+    public Guid TenantId { get; private set; }
+
+    /// <summary>Cria um evento validado no tenant.</summary>
+    public static Result<Event> Create(Guid tenantId, string? name, DateOnly date, string? location, DateTimeOffset now)
     {
-        var entity = new Event { Id = Guid.CreateVersion7(), CreatedAt = now };
+        if (tenantId == Guid.Empty)
+            throw new ArgumentException("Tenant obrigatório.", nameof(tenantId));
+        var entity = new Event { Id = Guid.CreateVersion7(), TenantId = tenantId, CreatedAt = now };
         var applied = entity.Apply(name, date, location, now);
         return applied.IsSuccess ? Result<Event>.Success(entity) : Result<Event>.Failure(applied.ErrorMessage!, applied.ErrorStatusCode);
     }

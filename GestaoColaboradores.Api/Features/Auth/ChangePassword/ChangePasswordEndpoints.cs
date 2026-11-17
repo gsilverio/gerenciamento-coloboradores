@@ -2,6 +2,7 @@ using System.Security.Claims;
 using GestaoColaboradores.Api.Features.Auth.Shared;
 using GestaoColaboradores.Api.Infrastructure.Identity;
 using GestaoColaboradores.Api.Infrastructure.Security;
+using GestaoColaboradores.Api.Infrastructure.Tenancy;
 
 namespace GestaoColaboradores.Api.Features.Auth.ChangePassword;
 
@@ -15,6 +16,7 @@ public static class ChangePasswordEndpoints
                     ChangePasswordCommandHandler handler, CancellationToken ct) =>
                 (await handler.HandleAsync(request, user, ct)).ToTokenHttpResult(response))
             .AllowPendingPasswordChange()
+            .AllowWithoutTenant()
             .RequireRateLimiting(SecurityExtensions.AuthRateLimitPolicy)
             .WithName("ChangePassword")
             .WithTags("Autenticação")

@@ -56,9 +56,12 @@ public sealed class ListCollaboratorsQueryHandler(AppDbContext dbContext)
     /// <summary>Retorna a página filtrada.</summary>
     public async Task<Result<Page<CollaboratorResponse>>> HandleAsync(ListCollaboratorsQuery query, PaginationRequest pagination, CancellationToken cancellationToken)
     {
-        var collaborators = dbContext.Collaborators.AsNoTracking();
+        // A base do tenant são as pessoas (globais) com vínculo no tenant ativo; o vínculo é filtrado por tenant.
+        var links = dbContext.TenantCollaborators.AsNoTracking();
         if (query.PreferredRoleId is { } roleId)
-            collaborators = collaborators.Where(c => c.PreferredRoleId == roleId);
+            links = links.Where(link => link.PreferredRoleId == roleId);
+        var collaborators = dbContext.Collaborators.AsNoTracking()
+            .Where(c => links.Any(link => link.CollaboratorId == c.Id));
         if (!string.IsNullOrWhiteSpace(query.State))
         {
             var state = query.State.Trim().ToUpperInvariant();
@@ -90,10 +93,11 @@ public sealed class ListCollaboratorsQueryHandler(AppDbContext dbContext)
         }
 
         var roles = dbContext.StaffRoles.AsNoTracking();
-        var links = dbContext.EventStaffMembers.AsNoTracking();
+        var allocations = dbContext.EventStaffMembers.AsNoTracking();
         var page = await (
                 from c in collaborators
-                join role in roles on c.PreferredRoleId equals role.Id into preferred
+                join link in dbContext.TenantCollaborators.AsNoTracking() on c.Id equals link.CollaboratorId
+                join role in roles on link.PreferredRoleId equals role.Id into preferred
                 from role in preferred.DefaultIfEmpty()
                 orderby c.NormalizedName, c.Id
                 select new CollaboratorResponse(
@@ -101,7 +105,7 @@ public sealed class ListCollaboratorsQueryHandler(AppDbContext dbContext)
                     c.FullName,
                     c.Cpf.Value,
                     c.Phone.Value,
-                    c.PreferredRoleId,
+                    link.PreferredRoleId,
                     role == null ? null : role.Name,
                     c.PostalCode,
                     c.Street,
@@ -111,7 +115,7 @@ public sealed class ListCollaboratorsQueryHandler(AppDbContext dbContext)
                     c.City,
                     c.State,
                     c.Notes,
-                    links.Count(s => s.CollaboratorId == c.Id),
+                    allocations.Count(s => s.CollaboratorId == c.Id),
                     c.CreatedAt))
             .ToPageAsync(pagination, cancellationToken);
         return Result<Page<CollaboratorResponse>>.Success(page);

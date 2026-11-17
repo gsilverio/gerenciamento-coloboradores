@@ -5,7 +5,9 @@ using GestaoColaboradores.Api.Infrastructure.Identity;
 using GestaoColaboradores.Api.Infrastructure.Observability;
 using GestaoColaboradores.Api.Infrastructure.OpenApi;
 using GestaoColaboradores.Api.Infrastructure.Persistence;
+using GestaoColaboradores.Api.Infrastructure.Persistence.SqliteImport;
 using GestaoColaboradores.Api.Infrastructure.Security;
+using GestaoColaboradores.Api.Infrastructure.Tenancy;
 using Serilog;
 
 var environmentName = Environment.GetEnvironmentVariable("ASPNETCORE_ENVIRONMENT") ?? Environments.Production;
@@ -13,13 +15,16 @@ Log.Logger = new LoggerConfiguration().ConfigureConsole(environmentName).CreateB
 
 try
 {
-    var builder = WebApplication.CreateBuilder(args);
+    // "import-sqlite <arquivo.db>": aplica as migrations, copia os dados do SQLite antigo e encerra (sem subir a API).
+    var (sqliteImportSource, hostArgs) = SqliteImporter.ParseArgs(args);
+    var builder = WebApplication.CreateBuilder(hostArgs);
 
     builder.Services.AddObservability(builder.Configuration, builder.Environment);
     builder.Services.AddHttpConventions(builder.Configuration);
     builder.Services.AddSecurity(builder.Configuration);
     builder.Services.AddApiDocumentation();
-    builder.Services.AddPersistence(builder.Configuration, builder.Environment);
+    builder.Services.AddTenancy();
+    builder.Services.AddPersistence(builder.Configuration);
     builder.Services.AddAppIdentity(builder.Configuration, builder.Environment);
     builder.Services.AddApplication();
 
@@ -35,12 +40,23 @@ try
     app.UseRouting();
     app.UseRateLimiter();
     app.UseAuthentication();
+    app.UseTenantResolution();
     app.UseAuthorization();
     app.MapHealthEndpoints();
     app.MapAllEndpoints();
     app.MapSpaFallback();
 
+    if (sqliteImportSource is not null)
+    {
+        // Copia no esquema equivalente ao do SQLite e só depois aplica as migrations seguintes (ex.: tenancy).
+        await app.ApplyMigrationsAsync(SqliteImporter.TargetMigration);
+        await app.ImportSqliteAsync(sqliteImportSource);
+        await app.ApplyMigrationsAsync();
+        return;
+    }
+
     await app.ApplyMigrationsAsync();
+
     await app.RunAsync();
 }
 catch (Exception exception) when (exception is not HostAbortedException)

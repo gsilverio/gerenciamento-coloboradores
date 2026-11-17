@@ -3,6 +3,7 @@ using GestaoColaboradores.Api.Domain.Events;
 using GestaoColaboradores.Api.Features.Events.Shared;
 using GestaoColaboradores.Api.Features.EventStaff.Shared;
 using GestaoColaboradores.Api.Infrastructure.Persistence;
+using GestaoColaboradores.Api.Infrastructure.Tenancy;
 using Microsoft.EntityFrameworkCore;
 
 namespace GestaoColaboradores.Api.Features.EventStaff.AddEventStaffMember;
@@ -16,7 +17,7 @@ namespace GestaoColaboradores.Api.Features.EventStaff.AddEventStaffMember;
 public sealed record AddEventStaffMemberRequest(string? FullName, string? Cpf, Guid? RoleId, string? Room, string? Notes);
 
 /// <summary>Aloca um colaborador no evento com presença pendente.</summary>
-public sealed class AddEventStaffMemberCommandHandler(AppDbContext dbContext, TimeProvider clock, ILogger<AddEventStaffMemberCommandHandler> logger)
+public sealed class AddEventStaffMemberCommandHandler(AppDbContext dbContext, ITenantContext tenantContext, TimeProvider clock, ILogger<AddEventStaffMemberCommandHandler> logger)
 {
     /// <summary>Valida dados, função e unicidade do CPF no evento e persiste.</summary>
     public async Task<Result<EventStaffMemberResponse>> HandleAsync(Guid eventId, AddEventStaffMemberRequest request, CancellationToken cancellationToken)
@@ -28,7 +29,7 @@ public sealed class AddEventStaffMemberCommandHandler(AppDbContext dbContext, Ti
         if (!data.IsSuccess)
             return Result<EventStaffMemberResponse>.Failure(data.ErrorMessage!, data.ErrorStatusCode);
 
-        var created = EventStaffMember.Create(eventId, data.Value, clock.GetUtcNow());
+        var created = EventStaffMember.Create(tenantContext.RequireTenantId(), eventId, data.Value, clock.GetUtcNow());
         if (!created.IsSuccess)
             return Result<EventStaffMemberResponse>.Failure(created.ErrorMessage!, created.ErrorStatusCode);
 

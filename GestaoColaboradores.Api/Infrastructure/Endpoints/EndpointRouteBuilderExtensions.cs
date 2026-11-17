@@ -2,9 +2,12 @@ using GestaoColaboradores.Api.Features.Auth;
 using GestaoColaboradores.Api.Features.Collaborators;
 using GestaoColaboradores.Api.Features.Events;
 using GestaoColaboradores.Api.Features.EventStaff;
+using GestaoColaboradores.Api.Features.Platform;
 using GestaoColaboradores.Api.Features.Roles;
+using GestaoColaboradores.Api.Features.TenantMembers;
 using GestaoColaboradores.Api.Features.Users;
 using GestaoColaboradores.Api.Infrastructure.Identity;
+using GestaoColaboradores.Api.Infrastructure.Tenancy;
 
 namespace GestaoColaboradores.Api.Infrastructure.Endpoints;
 
@@ -13,11 +16,14 @@ internal static class EndpointRouteBuilderExtensions
 {
     internal static IEndpointRouteBuilder MapAllEndpoints(this IEndpointRouteBuilder app)
     {
-        // Toda rota exige autenticação (fallback policy) e a troca da senha inicial, salvo marcação explícita no slice.
+        // Toda rota exige autenticação (fallback policy), a troca da senha inicial e tenant ativo, salvo marcação explícita no slice.
         var v1 = app.MapGroup("/api/v1");
         v1.AddEndpointFilter<PasswordChangeRequiredFilter>();
+        v1.AddEndpointFilter<TenantRequiredFilter>();
         v1.MapAuthEndpoints();
         v1.MapUsersEndpoints();
+        v1.MapPlatformEndpoints();
+        v1.MapTenantMembersEndpoints();
         v1.MapRolesEndpoints();
         v1.MapCollaboratorsEndpoints();
         v1.MapEventsEndpoints();

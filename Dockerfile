@@ -29,7 +29,8 @@ WORKDIR /app
 COPY --from=api /out ./
 COPY --from=web /src/web/dist ./wwwroot
 
-# Banco SQLite e chaves do Data Protection ficam no volume /app/App_Data (precisa ser gravável pelo usuário sem privilégios).
+# Chaves do Data Protection (e o SQLite antigo, lido só pelo import-sqlite) ficam no volume /app/App_Data,
+# gravável pelo usuário sem privilégios. O banco é o PostgreSQL do serviço "db".
 RUN mkdir -p /app/App_Data/keys && chown -R "$APP_UID" /app/App_Data
 USER $APP_UID
 

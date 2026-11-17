@@ -8,19 +8,34 @@ export interface SignUpRole {
   name: string
 }
 
-/** Funções do catálogo para o Trabalhe Conosco (rota pública), percorrendo todas as páginas. */
-export async function listSignUpRoles(signal: AbortSignal): Promise<SignUpRole[]> {
+/** Empresa dona do link do Trabalhe Conosco. */
+export interface SignUpTenant {
+  name: string
+  slug: string
+}
+
+const publicPath = (slug: string) => `/public/${encodeURIComponent(slug)}`
+
+/** Empresa do link (rota pública); slug inexistente ou de empresa inativa responde 404. */
+export async function getSignUpTenant(slug: string, signal: AbortSignal): Promise<SignUpTenant> {
+  return (await http.get<SignUpTenant>(publicPath(slug), { signal, skipAuthRefresh: true })).data
+}
+
+/** Funções do catálogo da empresa do link (rota pública), percorrendo todas as páginas. */
+export async function listSignUpRoles(slug: string, signal: AbortSignal): Promise<SignUpRole[]> {
   const roles: SignUpRole[] = []
   for (let page = 1; ; page++) {
-    const result = (await http.get<Page<SignUpRole>>('/collaborators/sign-up/roles', { params: { page, pageSize: 100 }, signal })).data
+    const result = (
+      await http.get<Page<SignUpRole>>(`${publicPath(slug)}/sign-up/roles`, { params: { page, pageSize: 100 }, signal, skipAuthRefresh: true })
+    ).data
     roles.push(...result.items)
     if (!result.hasNextPage) return roles
   }
 }
 
-/** Envia o autocadastro (rota pública, sem sessão). */
-export async function signUp(input: SignUpInput): Promise<void> {
-  await http.post('/collaborators/sign-up', input, { skipAuthRefresh: true })
+/** Envia o autocadastro na empresa do link (rota pública, sem sessão). */
+export async function signUp(slug: string, input: SignUpInput): Promise<void> {
+  await http.post(`${publicPath(slug)}/collaborators/sign-up`, input, { skipAuthRefresh: true })
 }
 
 /** Página da base de colaboradores. */

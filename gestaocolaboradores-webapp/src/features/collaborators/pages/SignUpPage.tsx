@@ -1,6 +1,6 @@
-import { ArrowLeft, CheckCircle2, Loader2, Lock, Send } from 'lucide-react'
+import { CheckCircle2, Link2Off, Loader2, Lock, RotateCcw, Send } from 'lucide-react'
 import { useRef, useState, type FormEvent, type ReactNode } from 'react'
-import { Link } from 'react-router-dom'
+import { useParams } from 'react-router-dom'
 import { ErrorAlert } from '../../../components/ErrorAlert'
 import { FormField } from '../../../components/FormField'
 import { Button } from '../../../components/ui/button'
@@ -14,7 +14,7 @@ import type { ApiError } from '../../../types/api-error'
 import { AuthShell } from '../../auth/components/AuthShell'
 import { maskCpfInput, textOrNull } from '../../events/format'
 import { maskPhoneInput, maskPostalCodeInput, onlyDigits } from '../format'
-import { listSignUpRoles, signUp } from '../services/collaboratorsService'
+import { getSignUpTenant, listSignUpRoles, signUp, type SignUpTenant } from '../services/collaboratorsService'
 import { brazilianStates } from '../types'
 
 const NO_ROLE = '__none'
@@ -76,11 +76,49 @@ type FieldErrors = ReturnType<typeof validate>
 const fieldOrder: (keyof FieldErrors)[] = ['fullName', 'cpf', 'phone', 'postalCode', 'street', 'number', 'district', 'city', 'state', 'consentAccepted']
 
 /**
- * "Trabalhe Conosco": autocadastro público na base de colaboradores (sem login). Os dados ficam disponíveis para a
- * coordenação vincular a pessoa a eventos; o envio não cria acesso ao sistema.
+ * "Trabalhe Conosco" de uma empresa (slug na URL): autocadastro público na base de colaboradores, sem login. Os dados
+ * ficam disponíveis para a coordenação da empresa vincular a pessoa a eventos; o envio não cria acesso ao sistema.
+ * Link de empresa inexistente ou inativa mostra aviso em vez do formulário.
  */
 export function SignUpPage() {
-  const roles = useRemote('sign-up-roles', listSignUpRoles)
+  const { slug = '' } = useParams()
+  const tenant = useRemote(`sign-up-tenant|${slug}`, (signal) => getSignUpTenant(slug, signal))
+
+  if (tenant.status === 'success') return <SignUpForm key={tenant.data.slug} tenant={tenant.data} />
+
+  if (tenant.status === 'error' && tenant.error.status === 404) {
+    return (
+      <AuthShell title="Link de cadastro inválido" footnote={null}>
+        <div className="flex flex-col items-center gap-4 text-center">
+          <Link2Off aria-hidden="true" className="size-12 text-muted-foreground" />
+          <p className="text-sm text-muted-foreground">
+            Este link não corresponde a nenhuma empresa com cadastro aberto. Confira o endereço recebido ou peça um novo link à coordenação.
+          </p>
+        </div>
+      </AuthShell>
+    )
+  }
+
+  return (
+    <AuthShell title="Trabalhe conosco" footnote={null}>
+      {tenant.status === 'error' ? (
+        <div className="flex flex-col gap-4">
+          <ErrorAlert error={tenant.error} />
+          <Button type="button" variant="outline" size="lg" className="h-11 gap-2" onClick={tenant.reload}>
+            <RotateCcw aria-hidden="true" className="size-4" /> Tentar novamente
+          </Button>
+        </div>
+      ) : (
+        <p role="status" className="flex items-center justify-center gap-2 text-sm text-muted-foreground">
+          <Loader2 aria-hidden="true" className="size-4 animate-spin motion-reduce:animate-none" /> Carregando…
+        </p>
+      )}
+    </AuthShell>
+  )
+}
+
+function SignUpForm({ tenant }: { tenant: SignUpTenant }) {
+  const roles = useRemote(`sign-up-roles|${tenant.slug}`, (signal) => listSignUpRoles(tenant.slug, signal))
   const formRef = useRef<HTMLFormElement>(null)
   const [draft, setDraft] = useState<Draft>(emptyDraft)
   const [touched, setTouched] = useState(false)
@@ -104,7 +142,7 @@ export function SignUpPage() {
     setBusy(true)
     setError(null)
     try {
-      await signUp({
+      await signUp(tenant.slug, {
         fullName: draft.fullName.trim(),
         cpf: onlyDigits(draft.cpf),
         phone: onlyDigits(draft.phone),
@@ -133,7 +171,7 @@ export function SignUpPage() {
   const footnote = (
     <p className="mt-6 flex items-center justify-center gap-2 text-center text-xs text-muted-foreground">
       <Lock aria-hidden="true" className="size-3.5 shrink-0" />
-      Seus dados são usados somente para convocação para os eventos.
+      Seus dados são usados por {tenant.name} somente para convocação para os eventos.
     </p>
   )
 
@@ -143,12 +181,9 @@ export function SignUpPage() {
         <div role="status" className="flex flex-col items-center gap-4 text-center">
           <CheckCircle2 aria-hidden="true" className="size-12 text-success" />
           <p className="text-sm text-muted-foreground">
-            Obrigado! Seu cadastro entrou na nossa base de colaboradores. Quando houver um evento, a coordenação entra em contato pelo telefone
-            informado.
+            Obrigado! Seu cadastro entrou na base de colaboradores de {tenant.name}. Quando houver um evento, a coordenação entra em contato pelo
+            telefone informado. Você já pode fechar esta página.
           </p>
-          <Button asChild variant="outline" size="lg" className="h-11 w-full">
-            <Link to="/login">Voltar ao início</Link>
-          </Button>
         </div>
       </AuthShell>
     )
@@ -157,7 +192,7 @@ export function SignUpPage() {
   return (
     <AuthShell
       title="Trabalhe conosco"
-      description="Cadastre-se para atuar nos nossos eventos. A coordenação usa estes dados para montar as equipes e entrar em contato."
+      description={`Cadastre-se para atuar nos eventos de ${tenant.name}. A coordenação usa estes dados para montar as equipes e entrar em contato.`}
       size="xl"
       footnote={footnote}
     >
@@ -323,7 +358,7 @@ export function SignUpPage() {
               onCheckedChange={(checked) => update({ consentAccepted: checked === true })}
             />
             <label htmlFor="signup-consentAccepted" className="cursor-pointer text-sm text-ink">
-              Autorizo o uso destes dados pela coordenação para me convocar e organizar os eventos.
+              Autorizo {tenant.name} a usar estes dados para me convocar e organizar os eventos.
               <span aria-hidden="true" className="text-danger"> *</span>
             </label>
           </div>
@@ -334,12 +369,7 @@ export function SignUpPage() {
           )}
         </div>
 
-        <div className="flex flex-col-reverse gap-3 border-t border-line pt-6 sm:flex-row sm:items-center sm:justify-between">
-          <Button asChild variant="ghost" size="lg" className="h-11">
-            <Link to="/login">
-              <ArrowLeft aria-hidden="true" /> Voltar
-            </Link>
-          </Button>
+        <div className="flex flex-col gap-3 border-t border-line pt-6 sm:flex-row sm:items-center sm:justify-end">
           <Button type="submit" variant="primary" size="lg" className="h-11 gap-2 sm:min-w-48" disabled={busy} aria-busy={busy}>
             {busy ? <Loader2 aria-hidden="true" className="size-4 animate-spin motion-reduce:animate-none" /> : <Send aria-hidden="true" className="size-4" />}
             {busy ? 'Enviando…' : 'Enviar cadastro'}

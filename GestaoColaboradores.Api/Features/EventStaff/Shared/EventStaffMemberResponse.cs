@@ -70,11 +70,17 @@ public sealed record EventStaffMemberResponse(
             row.Member.RoleId,
             row.Role == null ? null : row.Role.Name,
             row.Member.Room,
-            row.Member.Attendance.ToString(),
+            AttendanceName(row.Member.Attendance),
             row.Member.IsAllocated,
             row.Member.Notes,
             row.Member.Version,
             row.Member.CollaboratorId));
+
+    /// <summary>
+    /// Nome do membro C# (contrato HTTP). Avaliado no cliente de propósito: <c>ToString()</c> dentro da consulta
+    /// seria traduzido pelo PostgreSQL para o rótulo do ENUM nativo (<c>pending</c>), não para <c>Pending</c>.
+    /// </summary>
+    private static string AttendanceName(AttendanceStatus status) => status.ToString();
 
     /// <summary>Carrega um colaborador do evento, ou <c>null</c>.</summary>
     internal static Task<EventStaffMemberResponse?> FindAsync(AppDbContext dbContext, Guid eventId, Guid memberId, CancellationToken cancellationToken) =>

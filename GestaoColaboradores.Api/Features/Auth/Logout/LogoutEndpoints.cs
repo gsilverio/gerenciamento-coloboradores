@@ -2,6 +2,7 @@ using System.Security.Claims;
 using GestaoColaboradores.Api.Infrastructure.Http;
 using GestaoColaboradores.Api.Infrastructure.Identity;
 using GestaoColaboradores.Api.Infrastructure.Security;
+using GestaoColaboradores.Api.Infrastructure.Tenancy;
 
 namespace GestaoColaboradores.Api.Features.Auth.Logout;
 
@@ -18,6 +19,7 @@ public static class LogoutEndpoints
                 return result.ToNoContentHttpResult();
             })
             .AllowAnonymous()
+            .AllowWithoutTenant()
             .AllowPendingPasswordChange()
             .RequireRateLimiting(SecurityExtensions.AuthRateLimitPolicy)
             .WithName("Logout")

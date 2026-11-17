@@ -15,7 +15,7 @@ public sealed class LogoutCommandHandler(AuthTokenService tokens, UserManager<Ap
     public async Task<Result<Unit>> HandleAsync(string? refreshToken, ClaimsPrincipal principal, CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
-        var user = await tokens.ValidateRefreshTokenAsync(refreshToken)
+        var user = (await tokens.ValidateRefreshTokenAsync(refreshToken))?.User
                    ?? (principal.Identity?.IsAuthenticated == true ? await userManager.GetUserAsync(principal) : null);
         if (user is not null)
         {

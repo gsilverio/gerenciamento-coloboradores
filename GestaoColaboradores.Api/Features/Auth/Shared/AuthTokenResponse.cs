@@ -7,7 +7,9 @@ namespace GestaoColaboradores.Api.Features.Auth.Shared;
 /// <param name="AccessToken">Enviar em <c>Authorization: Bearer {accessToken}</c>; manter apenas em memória.</param>
 /// <param name="TokenType">Sempre <c>Bearer</c>.</param>
 /// <param name="ExpiresIn">Segundos até expirar; depois disso, chamar <c>POST /api/v1/auth/refresh</c>.</param>
-public sealed record AuthTokenResponse(string AccessToken, string TokenType, long ExpiresIn);
+/// <param name="TenantId">Tenant ativo da sessão; <c>null</c> quando é preciso escolher um (<c>POST /api/v1/auth/switch-tenant</c>).</param>
+/// <param name="TenantRole">Papel no tenant ativo (<c>Owner</c>, <c>Admin</c>, <c>Member</c>), quando houver.</param>
+public sealed record AuthTokenResponse(string AccessToken, string TokenType, long ExpiresIn, Guid? TenantId, string? TenantRole);
 
 /// <summary>Mensagens públicas da autenticação, propositalmente genéricas.</summary>
 public static class AuthMessages
@@ -28,7 +30,7 @@ public static class AuthTokenHttpExtensions
             tokens =>
             {
                 RefreshTokenCookie.Write(response, tokens);
-                return TypedResults.Ok(new AuthTokenResponse(tokens.AccessToken, "Bearer", tokens.AccessTokenExpiresIn));
+                return TypedResults.Ok(new AuthTokenResponse(tokens.AccessToken, "Bearer", tokens.AccessTokenExpiresIn, tokens.Tenant?.TenantId, tokens.Tenant?.Role.ToString()));
             },
             (message, status) =>
             {

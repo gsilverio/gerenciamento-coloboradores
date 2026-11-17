@@ -2,6 +2,7 @@ using GestaoColaboradores.Api.Common.Results;
 using GestaoColaboradores.Api.Domain.Roles;
 using GestaoColaboradores.Api.Features.Roles.Shared;
 using GestaoColaboradores.Api.Infrastructure.Persistence;
+using GestaoColaboradores.Api.Infrastructure.Tenancy;
 using Microsoft.EntityFrameworkCore;
 
 namespace GestaoColaboradores.Api.Features.Roles.CreateRole;
@@ -12,12 +13,12 @@ namespace GestaoColaboradores.Api.Features.Roles.CreateRole;
 public sealed record CreateRoleRequest(string? Name, string? Description);
 
 /// <summary>Cadastra uma função no catálogo.</summary>
-public sealed class CreateRoleCommandHandler(AppDbContext dbContext, TimeProvider clock, ILogger<CreateRoleCommandHandler> logger)
+public sealed class CreateRoleCommandHandler(AppDbContext dbContext, ITenantContext tenantContext, TimeProvider clock, ILogger<CreateRoleCommandHandler> logger)
 {
     /// <summary>Valida unicidade do nome e persiste.</summary>
     public async Task<Result<StaffRoleResponse>> HandleAsync(CreateRoleRequest request, CancellationToken cancellationToken)
     {
-        var created = StaffRole.Create(request.Name, request.Description, clock.GetUtcNow());
+        var created = StaffRole.Create(tenantContext.RequireTenantId(), request.Name, request.Description, clock.GetUtcNow());
         if (!created.IsSuccess)
             return Result<StaffRoleResponse>.Failure(created.ErrorMessage!, created.ErrorStatusCode);
 
