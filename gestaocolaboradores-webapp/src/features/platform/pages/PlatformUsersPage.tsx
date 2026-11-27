@@ -1,10 +1,10 @@
 import { useState } from 'react'
 import type { ColumnDef, RowData, TableMeta } from '@tanstack/react-table'
-import { KeyRound, MoreHorizontal, UserCog } from 'lucide-react'
+import { KeyRound, UserCog } from 'lucide-react'
 import { DataGridColumnHeader } from '../../../components/data-grid/data-grid-column-header'
+import { PageHeader } from '../../../components/ListPage'
 import { PagedDataGrid } from '../../../components/PagedDataGrid'
 import { Button } from '../../../components/ui/button'
-import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '../../../components/ui/dropdown-menu'
 import { useDebouncedValue } from '../../../hooks/useDebouncedValue'
 import { usePagedRemote } from '../../../hooks/useRemote'
 import { useAuth } from '../../auth/hooks/useAuth'
@@ -33,11 +33,15 @@ export function PlatformUsersPage() {
 
   return (
     <div className="flex flex-col gap-4">
-      <header>
-        <h1 className="text-xl font-semibold">Plataforma</h1>
-        <p className="text-sm text-muted-foreground">Suporte a usuários de qualquer empresa. Inclusão de usuários é feita pela empresa, na aba Empresas.</p>
-      </header>
-      <PlatformTabs />
+      <PageHeader
+        title="Plataforma"
+        description="Suporte a usuários de qualquer empresa. Inclusão de usuários é feita pela empresa, na aba Empresas."
+        refreshing={users.status === 'loading'}
+        onRefresh={users.reload}
+      />
+      <div data-tour="platform-tabs">
+        <PlatformTabs />
+      </div>
 
       <PagedDataGrid
         storageKey="gestao-colaboradores:platform-users-grid-columns"
@@ -53,6 +57,7 @@ export function PlatformUsersPage() {
         onPageChange={users.setPage}
         onPageSizeChange={users.setPageSize}
         onReload={users.reload}
+        hideReload
         search={{ value: search, onChange: setSearch, placeholder: 'Buscar por e-mail' }}
         rowClassName={(user) => (user.isActive ? undefined : 'text-muted-foreground')}
         emptyMessage={search ? 'Nenhum usuário encontrado.' : 'Nenhum usuário cadastrado.'}
@@ -104,7 +109,7 @@ const userColumns: ColumnDef<PlatformUser>[] = [
     meta: { headerTitle: 'Situação' },
     size: 200,
     cell: ({ row }) => (
-      <span className="flex flex-col">
+      <span className="flex flex-col items-center">
         <span className="inline-flex items-center gap-1.5">
           <span aria-hidden="true" className={`size-2 rounded-full ${row.original.isActive ? 'bg-success' : 'bg-muted-foreground'}`} />
           {row.original.isActive ? 'Ativo' : 'Desativado'}
@@ -135,42 +140,45 @@ const userColumns: ColumnDef<PlatformUser>[] = [
   },
   {
     id: 'actions',
-    header: () => <span className="sr-only">Ações</span>,
+    header: () => <span className="sr-only">Opções</span>,
     enableHiding: false,
     enablePinning: false,
     enableResizing: false,
-    size: 56,
-    meta: { cellClassName: 'text-center' },
+    size: 96,
+    meta: { headerTitle: 'Opções', cellClassName: 'text-center' },
     cell: ({ row, table }) => {
       const ctx = table.options.meta?.platformUsers
       if (!ctx) return null
       const user = row.original
       return (
-        <DropdownMenu>
-          <DropdownMenuTrigger asChild>
+        <span className="inline-flex items-center gap-1" onKeyDown={(event) => event.stopPropagation()}>
+          <Button
+            type="button"
+            variant="ghost"
+            mode="icon"
+            size="icon"
+            className="size-9 text-muted-foreground hover:bg-primary/10 hover:text-primary"
+            aria-label={`Editar usuário e empresas de ${user.displayName}`}
+            title="Editar usuário e empresas"
+            onClick={() => ctx.edit(user)}
+          >
+            <UserCog />
+          </Button>
+          {user.id !== ctx.currentUserId && (
             <Button
               type="button"
               variant="ghost"
               mode="icon"
               size="icon"
-              className="size-9 text-muted-foreground"
-              aria-label={`Ações de ${user.displayName}`}
-              onKeyDown={(event) => event.stopPropagation()}
+              className="size-9 text-muted-foreground hover:bg-primary/10 hover:text-primary"
+              aria-label={`Redefinir senha de ${user.displayName}`}
+              title="Redefinir senha"
+              onClick={() => ctx.resetPassword(user)}
             >
-              <MoreHorizontal />
+              <KeyRound />
             </Button>
-          </DropdownMenuTrigger>
-          <DropdownMenuContent align="end" className="w-56">
-            <DropdownMenuItem className="min-h-10 cursor-pointer gap-3" onSelect={() => ctx.edit(user)}>
-              <UserCog aria-hidden="true" className="text-muted-foreground" /> Editar usuário e empresas
-            </DropdownMenuItem>
-            {user.id !== ctx.currentUserId && (
-              <DropdownMenuItem className="min-h-10 cursor-pointer gap-3" onSelect={() => ctx.resetPassword(user)}>
-                <KeyRound aria-hidden="true" className="text-muted-foreground" /> Redefinir senha
-              </DropdownMenuItem>
-            )}
-          </DropdownMenuContent>
-        </DropdownMenu>
+          )}
+        </span>
       )
     },
   },

@@ -122,6 +122,35 @@ public sealed class EventStaffMember : ITenantOwned
         UpdatedAt = now;
     }
 
+    /// <summary>Associa a alocação (pré-cadastro digitado ou importado) ao cadastro da base da mesma pessoa, mantendo os demais dados.</summary>
+    public void LinkCollaborator(Guid collaboratorId, DateTimeOffset now) => LinkCollaborator(collaboratorId, fullName: null, now);
+
+    /// <summary>
+    /// Associa a alocação ao cadastro da base e, quando informado, adota o nome do cadastro (o importado pode estar abreviado ou
+    /// sem acento). Nome inválido é ignorado: a alocação mantém o que já tinha.
+    /// </summary>
+    public void LinkCollaborator(Guid collaboratorId, string? fullName, DateTimeOffset now)
+    {
+        CollaboratorId = collaboratorId;
+        var clean = SearchText.CollapseSpacesOrNull(fullName);
+        if (clean is not null && clean.Length <= FullNameMaxLength)
+        {
+            FullName = clean;
+            NormalizedName = SearchText.Normalize(clean);
+        }
+        Version = Guid.CreateVersion7();
+        UpdatedAt = now;
+    }
+
+    /// <summary>Acompanha a renumeração da sala em que a pessoa está.</summary>
+    public void FollowRoomNumber(string number, DateTimeOffset now)
+    {
+        Room = number;
+        NormalizedRoom = NormalizeRoom(number);
+        Version = Guid.CreateVersion7();
+        UpdatedAt = now;
+    }
+
     /// <summary>Normaliza uma sala para filtro e comparação.</summary>
     public static string? NormalizeRoom(string? room)
     {

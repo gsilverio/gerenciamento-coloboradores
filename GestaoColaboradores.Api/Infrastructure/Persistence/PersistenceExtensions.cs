@@ -19,7 +19,11 @@ internal static class PersistenceExtensions
 
         services.AddDbContext<AppDbContext>((provider, options) => options
             .UseAppPostgres(provider.GetRequiredService<IOptions<PersistenceOptions>>().Value.ConnectionString)
-            .AddInterceptors(new TenantWriteGuard(provider.GetRequiredService<ITenantContext>())));
+            .AddInterceptors(
+                new RoomHistoryRecorder(provider.GetRequiredService<IHttpContextAccessor>(), provider.GetRequiredService<TimeProvider>()),
+                new TenantWriteGuard(provider.GetRequiredService<ITenantContext>())));
+
+        services.AddHttpContextAccessor();
 
         services.AddScoped<SqliteImporter>();
         services.AddHealthChecks().AddCheck<DatabaseReadinessCheck>("database", tags: ["ready"]);

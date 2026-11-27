@@ -32,7 +32,9 @@ O build de produção injeta uma Content-Security-Policy restritiva em `index.ht
 - `src/features/tenant-members/` — usuários da empresa ativa (`/users`, Responsável e Administrador).
 - `src/features/platform/` — administração da plataforma (`/platform/tenants` e `/platform/users`, administrador da plataforma).
 - `src/features/events/` — eventos e colaboradores do evento; `src/features/roles/` — catálogo de funções.
-- `src/features/collaborators/` — Trabalhe Conosco (rota pública `/t/:slug/trabalhe-conosco`; `/trabalhe-conosco` redireciona para a Coordenação Yuri), base de colaboradores e diálogo "Vincular da base" usado no evento.
+- `src/features/collaborators/` — Trabalhe Conosco (rota pública `/c/:code`, link gerado na base; os endereços antigos `/t/:slug/trabalhe-conosco` e `/trabalhe-conosco` mostram link inválido) e base de colaboradores.
+- `src/features/event-registration/` — inscrição pública em evento (`/i/:code`) e diálogo do link na gestão do evento.
+- `src/features/tutorial/` — tutorial guiado (`driver.js`) por tela; roteiros em `tours.ts`, alvos marcados com `data-tour`.
 - `src/components/` — componentes compartilhados (`AppLayout`, `PagedDataGrid`, `EditableCell`, `DatePicker`, `ConfirmDialog`, `FormField`, `ErrorAlert`) e kit Metronic em `data-grid/` e `ui/`.
 - `src/services/http.ts` — cliente Axios único com normalização de ProblemDetails, rede, timeout e cancelamento.
 - `src/hooks/` — consultas canceláveis/paginadas (`useRemote`, `usePagedRemote`) e `useDebouncedValue`.

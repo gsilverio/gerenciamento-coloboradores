@@ -1,7 +1,6 @@
 using GestaoColaboradores.Api.Features.EventStaff.AddEventStaffMember;
 using GestaoColaboradores.Api.Features.EventStaff.AddStaffFromCollaborators;
 using GestaoColaboradores.Api.Features.EventStaff.ExportEventStaff;
-using GestaoColaboradores.Api.Features.EventStaff.ImportEventStaff;
 using GestaoColaboradores.Api.Features.EventStaff.ListEventStaff;
 using GestaoColaboradores.Api.Features.EventStaff.ListEventStaffRooms;
 using GestaoColaboradores.Api.Features.EventStaff.RegisterStaffAllocation;
@@ -19,7 +18,6 @@ public static class EventStaffEndpointRegistration
         v1.MapListEventStaffEndpoints()
             .MapListEventStaffRoomsEndpoints()
             .MapExportEventStaffEndpoints()
-            .MapImportEventStaffEndpoints()
             .MapAddStaffFromCollaboratorsEndpoints()
             .MapAddEventStaffMemberEndpoints()
             .MapUpdateEventStaffMemberEndpoints()

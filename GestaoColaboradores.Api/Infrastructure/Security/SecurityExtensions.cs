@@ -14,6 +14,12 @@ public sealed class RateLimitingOptions
     /// <summary>Requisições por minuto em login, renovação, provisionamento e cadastro público.</summary>
     public int AuthPermitLimit { get; init; } = 10;
 
+    /// <summary>
+    /// Requisições por minuto na inscrição em evento: maior que a de autenticação porque um grupo pode abrir o link na mesma rede,
+    /// e separada dela para não bloquear o login da coordenação.
+    /// </summary>
+    public int PublicRegistrationPermitLimit { get; init; } = 30;
+
     /// <summary>Requisições por minuto no restante da API.</summary>
     public int GlobalPermitLimit { get; init; } = 300;
 }
@@ -34,6 +40,9 @@ internal static class SecurityExtensions
     /// <summary>Nome da política estrita das rotas de autenticação, provisionamento e cadastro público.</summary>
     internal const string AuthRateLimitPolicy = "auth";
 
+    /// <summary>Nome da política das rotas públicas de inscrição em evento.</summary>
+    internal const string PublicRegistrationRateLimitPolicy = "public-registration";
+
     private static readonly TimeSpan Window = TimeSpan.FromMinutes(1);
 
     private const string ApiContentSecurityPolicy = "default-src 'none'; frame-ancestors 'none'";
@@ -41,13 +50,13 @@ internal static class SecurityExtensions
     /// <summary>Espelha a política injetada pelo build do frontend (<c>vite.config.ts</c>); manter as duas iguais.</summary>
     private const string SpaContentSecurityPolicy =
         "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; " +
-        "connect-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'";
+        "connect-src 'self' https://viacep.com.br; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'";
 
     internal static IServiceCollection AddSecurity(this IServiceCollection services, IConfiguration configuration)
     {
         services.AddOptions<RateLimitingOptions>()
             .Bind(configuration.GetSection("Security:RateLimiting"))
-            .Validate(o => o.AuthPermitLimit > 0 && o.GlobalPermitLimit > 0, "Limites de Security:RateLimiting devem ser positivos.")
+            .Validate(o => o.AuthPermitLimit > 0 && o.PublicRegistrationPermitLimit > 0 && o.GlobalPermitLimit > 0, "Limites de Security:RateLimiting devem ser positivos.")
             .ValidateOnStart();
 
         services.AddOptions<TrustedProxyOptions>()
@@ -75,6 +84,7 @@ internal static class SecurityExtensions
                 limiter.GlobalLimiter = PartitionedRateLimiter.Create<HttpContext, string>(context =>
                     FixedWindowByIp(context, limits.Value.GlobalPermitLimit));
                 limiter.AddPolicy(AuthRateLimitPolicy, context => FixedWindowByIp(context, limits.Value.AuthPermitLimit));
+                limiter.AddPolicy(PublicRegistrationRateLimitPolicy, context => FixedWindowByIp(context, limits.Value.PublicRegistrationPermitLimit));
             });
 
         services.AddHsts(options => options.MaxAge = TimeSpan.FromDays(365));

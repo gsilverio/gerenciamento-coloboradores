@@ -17,6 +17,10 @@ public sealed class DeleteRoleCommandHandler(AppDbContext dbContext, ILogger<Del
         if (await dbContext.EventStaffMembers.AnyAsync(s => s.RoleId == roleId, cancellationToken))
             return Result<Unit>.Failure("A função está em uso por colaboradores de eventos. Altere a função deles antes de excluí-la.", 409);
 
+        if (await dbContext.EventRoomPositions.AnyAsync(p => p.RoleId == roleId, cancellationToken)
+            || await dbContext.EventPositions.AnyAsync(p => p.RoleId == roleId, cancellationToken))
+            return Result<Unit>.Failure("A função tem vagas em eventos. Retire essas vagas antes de excluí-la.", 409);
+
         dbContext.StaffRoles.Remove(role);
         await dbContext.SaveChangesAsync(cancellationToken);
         logger.LogInformation("Função {RoleId} excluída", roleId);

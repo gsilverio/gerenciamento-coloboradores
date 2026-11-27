@@ -13,14 +13,19 @@ Regras de arquitetura: [backend](.codex/arquitetura-backend.md) e [frontend](.co
 ## Fluxo atual
 
 1. **Funções** — catálogo da empresa (nome único + descrição), reutilizado em todos os eventos dela; função em uso não é excluída. Toda empresa nasce com o catálogo da planilha de organização do ENEM.
-2. **Eventos** — lista e cadastro (nome, data, local).
-3. **Evento › Colaboradores** — nome, CPF (único no evento), função (opcional), sala (texto livre), presença, alocação e observação.
+2. **Eventos** — lista e cadastro (nome, data, local e, opcionalmente, as salas).
+3. **Evento › Colaboradores** — nome, CPF (único no evento), função (opcional), sala (texto livre, conferido com as salas cadastradas), presença, alocação e observação.
    - **Lista**: edição direta na grade (duplo clique/Enter em nome, CPF, sala e observação; selects de função e presença; botão de alocação), linhas em vermelho para faltas e em amarelo para observações.
-   - **Por função**: lista agrupada só com as funções que têm colaboradores no evento ("Sem função" primeiro), com totais por grupo e troca de função pelo select da linha.
-   - **Importar planilha** `.xlsx`/`.csv` (coluna A = nome, B = CPF) para pré-cadastro sem função; **Exportar `.xlsx`** com todos os dados e o resumo.
-   - **Vincular da base**: escolhe pessoas da base de colaboradores (quem já está no evento não aparece); nome e CPF são copiados para a alocação, que guarda a referência ao cadastro. A função é a escolhida ou a de interesse de cada um.
-4. **Trabalhe Conosco** (`/t/{slug}/trabalhe-conosco`, um link por empresa, copiado na base de colaboradores; sem login) — autocadastro na **base de colaboradores** da empresa do link, sem vínculo com evento: nome, CPF (repetido na mesma empresa é recusado sem sobrescrever; CPF já cadastrado por outra empresa só ganha o vínculo), telefone/WhatsApp, endereço completo, função de interesse e observação, com aceite obrigatório do uso dos dados. Protegido por limite de requisições por IP e campo-armadilha anti-robô; não cria acesso ao sistema.
-5. **Base** — consulta da base com busca por nome/CPF e filtros por função de interesse, cidade e UF; ficha com endereço e link de WhatsApp; botão para copiar o link do cadastro.
+   - **Por função**: lista agrupada só com as funções que têm colaboradores no evento ("Sem função" primeiro), com totais por grupo; só consulta, com os grupos fechados ao abrir (as alterações são feitas na Lista).
+   - **Salas**: número real, participantes, bloco, andar, tipo de atendimento, observação e vagas por função (nasce com 1 Chefe de sala e 1 Fiscal de sala; aceita outras). Preencher uma vaga escolhe alguém do evento sem sala. A sala da pessoa é texto livre com sugestões; número não cadastrado é sinalizado na linha, pode ser filtrado e cadastrado de uma vez pela aba Salas.
+   - **Histórico da sala**: criação e tudo o que muda depois (dados e vagas da sala, entrada e saída de pessoas, presença, alocação, função e observação de quem está nela), com data, hora e autor.
+   - **Vagas sem sala**: quantidade por função que não pertence a uma sala (ex.: Volante), definida na aba Salas.
+   - **Favoritos**: pessoas marcadas com estrela na base são alocadas automaticamente ao se inscrever pelo link, na primeira vaga aberta entre as três funções que escolheram (sala e função, ou vaga sem sala). Os demais entram sem função, com as funções de interesse à vista para a coordenação aplicar.
+   - **Exportar `.xlsx`** com todos os dados e o resumo.
+   - **Adicionar colaborador** pelo CPF: quem está na base da empresa é só alocado (nome e referência do cadastro); quem não está tem o nome informado na hora e entra na base como cadastro pendente. O CPF é procurado em todo o sistema: quem tem cadastro só em outra empresa é reutilizado (só o nome aparece) e entra na base com o contato oculto até aceitar pelo link.
+   - **Link de inscrição** (`/i/{código}`, sem login): a coordenação gera sob demanda, copia ou envia pelo WhatsApp. Quem já tem cadastro no sistema, em qualquer empresa, informa só o CPF e autoriza (entra na base da empresa do evento, se ainda não estiver); quem não tem preenche o cadastro e entra na base e na lista do evento juntos. A alocação continua a confirmar; o link vale 7 dias, sem passar do dia do evento, e pode ser renovado, trocado por outro (o anterior para de funcionar) ou encerrado.
+4. **Trabalhe Conosco** (`/c/{código}`, link da empresa gerado em "Link do cadastro" na base de colaboradores, válido por 7 dias e renovável; sem login) — autocadastro na **base de colaboradores** da empresa do link, sem vínculo com evento: nome, CPF (repetido na mesma empresa é recusado sem sobrescrever; CPF já cadastrado por outra empresa só ganha o vínculo), telefone/WhatsApp, endereço completo, até três funções de interesse em ordem e observação, com aceite obrigatório do uso dos dados. Protegido por limite de requisições por IP e campo-armadilha anti-robô; não cria acesso ao sistema.
+5. **Base** — **importar planilha** `.xlsx`/`.csv` (coluna A = nome, B = CPF), que cria cadastros pendentes, sinalizados até a própria pessoa concluir os dados pelo link; consulta com busca por nome/CPF e filtros por função de interesse, cidade, UF e favoritos; estrela para marcar favoritos; ficha com endereço e link de WhatsApp; botão para copiar o link do cadastro.
 6. **Usuários da empresa** (`/users`, Responsável e Administrador) — incluir usuário, alterar papel e acesso, senha provisória.
 7. **Plataforma** (`/platform`, administrador da plataforma) — empresas (criar com o primeiro responsável, renomear, ativar/desativar) e usuários de todas as empresas (desativação global, vínculos, senha provisória, administração da plataforma).
 
@@ -33,7 +38,7 @@ Várias empresas no mesmo deploy e no mesmo banco, isoladas por `TenantId` e fil
 - **Papéis por empresa:** Responsável (`Owner`), Administrador (`Admin`, gerencia só Membros) e Membro (`Member`, opera eventos, base e funções). Toda empresa mantém pelo menos um responsável ativo.
 - **Administrador da plataforma** (`IsPlatformAdmin`): cria empresas e dá suporte a usuários de qualquer empresa, sem ver os dados de negócio de empresa em que não tem vínculo.
 - **Empresa ativa por aba:** vai no token e é conferida no banco a cada requisição (vínculo removido perde acesso na requisição seguinte). Quem acessa várias empresas escolhe em `/select-tenant` ou no seletor do cabeçalho; cada aba pode usar uma empresa diferente.
-- **Trabalhe Conosco por empresa:** `/t/{slug}/trabalhe-conosco`.
+- **Trabalhe Conosco por empresa:** `/c/{código}`, gerado na base de colaboradores (o endereço antigo pelo slug, `/t/{slug}/trabalhe-conosco`, só mostra link inválido).
 
 ## Autenticação
 
@@ -62,6 +67,7 @@ ASP.NET Core Identity com bearer token nativo; o papel vem do vínculo com a emp
 - Swagger (`/swagger`) é público em todos os ambientes, mas as rotas exigem **Authorize → Bearer** (token do login) e o provisionamento, **Authorize → ProvisioningKey**. `ApiDocumentation__Enabled=false` desliga a documentação.
 - `Authentication__KeysPath`: diretório persistente (volume) para as chaves que assinam os tokens; perder o diretório encerra todas as sessões.
 - `Security__KnownProxies__0` / `Security__KnownNetworks__0`: IP/rede do proxy ou túnel, para o rate limiting enxergar o IP real.
+- `Security__RateLimiting__PublicRegistrationPermitLimit`: inscrições em evento por minuto e por IP (padrão 30); aumente se um grupo grande for se inscrever na mesma rede.
 - `AllowedHosts`: restrinja ao domínio publicado.
 
 ## Executar localmente

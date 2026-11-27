@@ -1,14 +1,13 @@
 import { useEffect, useRef, useState } from 'react'
 import type { ColumnDef, RowData, TableMeta } from '@tanstack/react-table'
-import { DatabaseZap, Download, FileUp, LayoutList, Plus, RefreshCw, RotateCcw, Rows3, Search, StickyNote, Trash2 } from 'lucide-react'
+import { Download, Link2, Plus, Star, StickyNote, Trash2, TriangleAlert } from 'lucide-react'
 import { useSearchParams } from 'react-router-dom'
 import { ConfirmDialog } from '../../../components/ConfirmDialog'
 import { ErrorAlert } from '../../../components/ErrorAlert'
+import { FilterCard } from '../../../components/ListPage'
 import { DataGridColumnHeader } from '../../../components/data-grid/data-grid-column-header'
-import { clearGridLayout } from '../../../components/data-grid/grid-layout'
 import { PagedDataGrid } from '../../../components/PagedDataGrid'
 import { Button } from '../../../components/ui/button'
-import { Input } from '../../../components/ui/input'
 import { Label } from '../../../components/ui/label'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '../../../components/ui/select'
 import { useDebouncedValue } from '../../../hooks/useDebouncedValue'
@@ -19,57 +18,77 @@ import type { Page } from '../../../types/pagination'
 import { cpfDigits, formatCpf, maskCpfInput } from '../format'
 import { exportStaff, listStaff, registerAllocation, registerAttendance, removeStaffMember, updateStaffMember } from '../services/eventsService'
 import { staffToneClass } from '../staffTone'
-import { attendanceLabels, attendanceStatuses, type AttendanceStatus, type RoleFilter, type RoleOption, type RoomFilter, type StaffFilters, type StaffMember, type StaffRoom } from '../types'
+import { attendanceLabels, attendanceStatuses, type AttendanceStatus, type RoleOption, type StaffFilters, type EventPositions, type EventRoom, type StaffMember, type StaffRoom } from '../types'
 import { AllocationControl } from './AllocationControl'
 import { AttendanceControl } from './AttendanceControl'
 import { EditableCell } from '../../../components/EditableCell'
-import { LinkCollaboratorsDialog } from '../../collaborators/components/LinkCollaboratorsDialog'
-import { ImportStaffDialog } from './ImportStaffDialog'
+import { AddStaffDialog } from './AddStaffDialog'
+import { EventRoomsPanel } from './EventRoomsPanel'
+import { InterestRoles } from './InterestRoles'
 import { RoleSelect } from './RoleSelect'
 import { StaffByRole } from './StaffByRole'
 import { StaffLegend } from './StaffLegend'
-import { StaffFormDialog } from './StaffFormDialog'
+import { ViewToolbar, type StaffView } from './ViewToolbar'
 
 const ALL = '__all'
 const NO_ROOM = '__none'
+const UNREGISTERED_ROOM = '__unregistered'
 const NO_ROLE = '__none'
 const STAFF_GRID_STORAGE_KEY = 'gestao-colaboradores:staff-grid-columns'
 const DEFAULT_PAGE_SIZE = 50
 
-type View = 'list' | 'board'
+type View = StaffView
 
 interface StaffPanelProps {
   eventId: string
   roles: RoleOption[]
   rooms: StaffRoom[]
+  /** Salas cadastradas; indefinido enquanto carrega. */
+  eventRooms: EventRoom[] | undefined
+  positions: EventPositions | undefined
   /** Chamado após qualquer alteração confirmada, para atualizar totais e salas do evento. */
   onChanged: () => void
+  /** Muda quando a tela pede "Atualizar": as listagens consultam de novo. */
+  refreshToken: number
+  /** Abre o link de inscrição do evento. */
+  onRegistrationLink: () => void
 }
+
+/** Filtros da lista escolhidos no card; só valem depois de "Pesquisar". */
+type FilterChoice = Pick<StaffFilters, 'role' | 'room' | 'attendance' | 'allocated'>
+
+const NO_FILTERS: FilterChoice = { role: { kind: 'all' }, room: { kind: 'all' }, attendance: null, allocated: null }
 
 /**
  * Gestão dos colaboradores do evento: filtros compartilhados entre a lista (DataGrid) e a visualização por função.
  * Na lista, edição direta nas células (nome, CPF, sala, observação, função, presença, alocação), salva campo a campo
  * pelo PUT do colaborador com a versão observada. No quadro, o cartão abre o formulário.
  */
-export function StaffPanel({ eventId, roles, rooms, onChanged }: StaffPanelProps) {
+export function StaffPanel({ eventId, roles, rooms, eventRooms, positions, onChanged, refreshToken, onRegistrationLink }: StaffPanelProps) {
   const [searchParams, setSearchParams] = useSearchParams()
-  const view: View = searchParams.get('view') === 'board' ? 'board' : 'list'
+  const viewParam = searchParams.get('view')
+  const view: View = viewParam === 'board' || viewParam === 'rooms' ? viewParam : 'list'
+  const roomNumbers = (eventRooms ?? []).map((item) => item.number)
   const changeView = (next: View) =>
     setSearchParams((params) => {
-      if (next === 'board') params.set('view', 'board')
-      else params.delete('view')
+      if (next === 'list') params.delete('view')
+      else params.set('view', next)
       return params
     })
 
   const [search, setSearch] = useState('')
   const debouncedSearch = useDebouncedValue(search)
-  const [role, setRole] = useState<RoleFilter>({ kind: 'all' })
-  const [room, setRoom] = useState<RoomFilter>({ kind: 'all' })
-  const [attendance, setAttendance] = useState<AttendanceStatus | null>(null)
-  const [allocated, setAllocated] = useState<boolean | null>(null)
-  const filters: StaffFilters = { search: debouncedSearch, role, room, attendance, allocated }
+  // Rascunho no card de filtros; a lista usa os aplicados por "Pesquisar". A busca por nome ou CPF vale na hora.
+  const [draft, setDraft] = useState<FilterChoice>(NO_FILTERS)
+  const [applied, setApplied] = useState<FilterChoice>(NO_FILTERS)
+  const filters: StaffFilters = { search: debouncedSearch, ...applied }
 
-  const staff = usePagedRemote(`${eventId}|${JSON.stringify(filters)}`, (pagination, signal) => listStaff(eventId, filters, pagination, signal), DEFAULT_PAGE_SIZE)
+  const staff = usePagedRemote(
+    `${eventId}|${JSON.stringify(filters)}`,
+    (pagination, signal) => listStaff(eventId, filters, pagination, signal),
+    DEFAULT_PAGE_SIZE,
+    refreshToken,
+  )
   const [boardRefresh, setBoardRefresh] = useState(0)
 
   // ---- Edição otimista -------------------------------------------------------------------------------------------
@@ -142,12 +161,9 @@ export function StaffPanel({ eventId, roles, rooms, onChanged }: StaffPanelProps
     }
   }
 
-  const [formOpen, setFormOpen] = useState(false)
-  const [editing, setEditing] = useState<StaffMember | undefined>()
   const [removing, setRemoving] = useState<StaffMember | undefined>()
   const [actionError, setActionError] = useState<ApiError | null>(null)
-  const [importOpen, setImportOpen] = useState(false)
-  const [linkOpen, setLinkOpen] = useState(false)
+  const [addOpen, setAddOpen] = useState(false)
   const [exporting, setExporting] = useState(false)
 
   const download = async () => {
@@ -188,7 +204,6 @@ export function StaffPanel({ eventId, roles, rooms, onChanged }: StaffPanelProps
     setActionError(null)
     return mutate(member, { allocated: value }, (base) => registerAllocation(eventId, member.id, value, base.version)).then(reportError)
   }
-  const refreshBoard = () => setBoardRefresh((value) => value + 1)
 
   type EditableFields = Partial<Pick<StaffMember, 'fullName' | 'cpf' | 'roleId' | 'room' | 'notes'>>
   /** Envia a linha completa (última versão confirmada + campo alterado). */
@@ -209,118 +224,92 @@ export function StaffPanel({ eventId, roles, rooms, onChanged }: StaffPanelProps
     return error?.message ?? null
   }
 
-  /** Quadro por função: troca de função ao soltar o cartão; recarrega o quadro ao confirmar. */
-  const moveToRole = (member: StaffMember, targetRoleId: string | null) => {
-    setActionError(null)
-    void mutate(member, withRoleName({ roleId: targetRoleId }), sendFields(member, { roleId: targetRoleId })).then((error) => {
-      reportError(error)
-      refreshBoard()
-    })
-  }
-
-  const openEdit = (member?: StaffMember) => {
-    setEditing(member)
-    setFormOpen(true)
-  }
-
   // Dados que mudam a cada render chegam às células pelo meta da tabela; as colunas ficam estáveis
   // (o TanStack trata cada `cell` como componente: recriá-las remontaria as células e perderia a edição em andamento).
   const tableMeta: TableMeta<StaffMember> = {
     staff: { pendingIds, roles, saveField, changeAttendance, changeAllocation, remove: setRemoving },
   }
 
-  const hasFilters = search !== '' || role.kind !== 'all' || room.kind !== 'all' || attendance !== null || allocated !== null
-  const [layoutVersion, setLayoutVersion] = useState(0)
+  const sameChoice = (a: FilterChoice, b: FilterChoice) => JSON.stringify(a) === JSON.stringify(b)
+  const hasFilters = search !== '' || !sameChoice(applied, NO_FILTERS)
+  const draftPending = !sameChoice(draft, applied)
+  const update = (patch: Partial<FilterChoice>) => setDraft((current) => ({ ...current, ...patch }))
 
-  /** Limpa os filtros e volta a listagem ao padrão: larguras das colunas, itens por página e primeira página. */
-  const resetListing = () => {
+  /** Volta a lista a todos os colaboradores (filtros e busca). */
+  const clearFilters = () => {
     setSearch('')
-    setRole({ kind: 'all' })
-    setRoom({ kind: 'all' })
-    setAttendance(null)
-    setAllocated(null)
-    clearGridLayout(STAFF_GRID_STORAGE_KEY)
-    setLayoutVersion((value) => value + 1)
-    staff.setPageSize(DEFAULT_PAGE_SIZE)
+    setDraft(NO_FILTERS)
+    setApplied(NO_FILTERS)
   }
-  const roomValue = room.kind === 'all' ? ALL : room.kind === 'none' ? NO_ROOM : room.room
+  const { role, room, attendance, allocated } = draft
+  const roomValue = room.kind === 'all' ? ALL : room.kind === 'none' ? NO_ROOM : room.kind === 'unregistered' ? UNREGISTERED_ROOM : room.room
   const roleValue = role.kind === 'all' ? ALL : role.kind === 'none' ? NO_ROLE : role.id
+
+  const filterCard = (
+    <FilterCard
+      tour="staff-filters"
+      label="Filtros dos colaboradores"
+      fields={4}
+      onSearch={() => setApplied(draft)}
+      onClear={clearFilters}
+      canClear={hasFilters || draftPending}
+    >
+      <ToolbarSelect
+        id="staff-filter-role"
+        label="Função"
+        value={roleValue}
+        onChange={(value) => update({ role: value === ALL ? { kind: 'all' } : value === NO_ROLE ? { kind: 'none' } : { kind: 'role', id: value } })}
+        options={[[ALL, 'Todas'], [NO_ROLE, 'Sem função'], ...roles.map((r): [string, string] => [r.id, r.name])]}
+      />
+      <ToolbarSelect
+        id="staff-filter-room"
+        label="Sala"
+        value={roomValue}
+        onChange={(value) => update({ room: value === ALL ? { kind: 'all' } : value === NO_ROOM ? { kind: 'none' } : value === UNREGISTERED_ROOM ? { kind: 'unregistered' } : { kind: 'room', room: value } })}
+        options={[[ALL, 'Todas'], [NO_ROOM, 'Sem sala'], [UNREGISTERED_ROOM, 'Salas não cadastradas'], ...rooms.map((r): [string, string] => [r.room, `${r.room} (${r.staffCount})`])]}
+      />
+      <ToolbarSelect
+        id="staff-filter-attendance"
+        label="Presença"
+        value={attendance ?? ALL}
+        onChange={(value) => update({ attendance: value === ALL ? null : (value as AttendanceStatus) })}
+        options={[[ALL, 'Todas'], ...attendanceStatuses.map((a): [string, string] => [a, attendanceLabels[a]])]}
+      />
+      <ToolbarSelect
+        id="staff-filter-allocation"
+        label="Alocação"
+        value={allocated === null ? ALL : allocated ? 'yes' : 'no'}
+        onChange={(value) => update({ allocated: value === ALL ? null : value === 'yes' })}
+        options={[[ALL, 'Todas'], ['yes', 'Alocados'], ['no', 'Não alocados']]}
+      />
+    </FilterCard>
+  )
 
   return (
     <div className="flex flex-col gap-3">
-      <div className="flex flex-wrap items-end justify-between gap-3 border-b border-line">
-        <div role="tablist" aria-label="Visualização dos colaboradores" className="-mb-px flex">
-          <ViewTab active={view === 'list'} onClick={() => changeView('list')} icon={<Rows3 aria-hidden="true" className="size-4" />} label="Lista" />
-          <ViewTab active={view === 'board'} onClick={() => changeView('board')} icon={<LayoutList aria-hidden="true" className="size-4" />} label="Por função" />
-        </div>
-        <div className="flex flex-wrap items-center gap-2 pb-2">
-          <Button type="button" variant="outline" onClick={() => setLinkOpen(true)}>
-            <DatabaseZap /> Vincular da base
-          </Button>
-          <Button type="button" variant="outline" onClick={() => setImportOpen(true)}>
-            <FileUp /> Importar planilha
-          </Button>
-          <Button type="button" variant="outline" disabled={exporting} onClick={() => void download()}>
-            <Download /> {exporting ? 'Exportando…' : 'Exportar .xlsx'}
-          </Button>
-          <Button type="button" variant="primary" onClick={() => openEdit()}>
-            <Plus /> Adicionar colaborador
-          </Button>
-        </div>
-      </div>
-
-      <section aria-label="Filtros dos colaboradores" className="rounded-xl border border-line bg-surface px-4 py-3 shadow-xs">
-        <div className="grid items-end gap-3 sm:grid-cols-2 lg:grid-cols-[repeat(4,minmax(160px,1fr))_auto]">
-          <ToolbarSelect
-            id="staff-filter-role"
-            label="Função"
-            value={roleValue}
-            onChange={(value) => setRole(value === ALL ? { kind: 'all' } : value === NO_ROLE ? { kind: 'none' } : { kind: 'role', id: value })}
-            options={[[ALL, 'Todas'], [NO_ROLE, 'Sem função'], ...roles.map((r): [string, string] => [r.id, r.name])]}
-          />
-          <ToolbarSelect
-            id="staff-filter-room"
-            label="Sala"
-            value={roomValue}
-            onChange={(value) => setRoom(value === ALL ? { kind: 'all' } : value === NO_ROOM ? { kind: 'none' } : { kind: 'room', room: value })}
-            options={[[ALL, 'Todas'], [NO_ROOM, 'Sem sala'], ...rooms.map((r): [string, string] => [r.room, `${r.room} (${r.staffCount})`])]}
-          />
-          <ToolbarSelect
-            id="staff-filter-attendance"
-            label="Presença"
-            value={attendance ?? ALL}
-            onChange={(value) => setAttendance(value === ALL ? null : (value as AttendanceStatus))}
-            options={[[ALL, 'Todas'], ...attendanceStatuses.map((a): [string, string] => [a, attendanceLabels[a]])]}
-          />
-          <ToolbarSelect
-            id="staff-filter-allocation"
-            label="Alocação"
-            value={allocated === null ? ALL : allocated ? 'yes' : 'no'}
-            onChange={(value) => setAllocated(value === ALL ? null : value === 'yes')}
-            options={[[ALL, 'Todas'], ['yes', 'Alocados'], ['no', 'Não alocados']]}
-          />
-          <Button
-            type="button"
-            variant="light"
-            size="md"
-            onClick={resetListing}
-            title="Limpa os filtros e volta a listagem ao padrão (larguras das colunas e itens por página)"
-          >
-            <RotateCcw /> Limpar
-          </Button>
-        </div>
-      </section>
+      {view !== 'rooms' && <ViewToolbar view={view} onChange={changeView} />}
+      {view === 'list' && filterCard}
 
       {actionError && <ErrorAlert error={actionError} />}
 
-      {view === 'list' ? (
+      {view === 'rooms' ? (
+        <EventRoomsPanel
+          eventId={eventId}
+          roles={roles}
+          rooms={eventRooms}
+          positions={positions}
+          typedRooms={rooms}
+          onChanged={afterChange}
+          refreshToken={refreshToken}
+          renderToolbar={() => <ViewToolbar view={view} onChange={changeView} />}
+        />
+      ) : view === 'list' ? (
         <PagedDataGrid
           label="Colaboradores do evento"
           noun="colaboradores"
           columns={staffColumns}
           meta={tableMeta}
           storageKey={STAFF_GRID_STORAGE_KEY}
-          layoutVersion={layoutVersion}
           data={pageData}
           loading={staff.status === 'loading'}
           error={staff.error}
@@ -329,42 +318,31 @@ export function StaffPanel({ eventId, roles, rooms, onChanged }: StaffPanelProps
           onPageChange={staff.setPage}
           onPageSizeChange={staff.setPageSize}
           onReload={staff.reload}
+          hideReload
+          actions={
+            <>
+              <Button data-tour="staff-add" type="button" variant="primary" size="md" onClick={() => setAddOpen(true)}>
+                <Plus /> Adicionar colaborador
+              </Button>
+              <Button data-tour="registration-link" type="button" variant="primary" size="md" onClick={onRegistrationLink}>
+                <Link2 /> Link de inscrição
+              </Button>
+              <Button type="button" variant="outline" size="md" disabled={exporting} onClick={() => void download()}>
+                <Download /> {exporting ? 'Exportando…' : 'Exportar .xlsx'}
+              </Button>
+            </>
+          }
           rowClassName={staffToneClass}
           search={{ value: search, onChange: setSearch, placeholder: 'Buscar por nome ou CPF' }}
           legend={<StaffLegend />}
           emptyMessage={hasFilters ? 'Nenhum colaborador corresponde aos filtros.' : 'Nenhum colaborador neste evento. Use "Adicionar colaborador".'}
         />
       ) : (
-        <div className="flex flex-col gap-3">
-          <div className="flex flex-wrap items-start justify-between gap-3 rounded-xl border border-line bg-surface px-4 py-3 shadow-xs">
-            <Button type="button" variant="light" size="md" onClick={refreshBoard}>
-              <RefreshCw /> Atualizar
-            </Button>
-            <div className="flex w-full flex-col items-end gap-2 sm:w-auto">
-              <div className="relative w-full sm:w-72">
-                <Search aria-hidden="true" className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
-                <Input aria-label="Buscar por nome ou CPF" placeholder="Buscar por nome ou CPF" className="h-9 pl-9" value={search} onChange={(e) => setSearch(e.target.value)} />
-              </div>
-              <StaffLegend />
-            </div>
-          </div>
-          <StaffByRole
-            eventId={eventId}
-            roles={roles}
-            filters={filters}
-            refreshKey={boardRefresh}
-            onEdit={openEdit}
-            onRemove={setRemoving}
-            onAttendance={(member, value) => void changeAttendance(member, value).then(refreshBoard)}
-            onAllocation={(member, value) => void changeAllocation(member, value).then(refreshBoard)}
-            onChangeRole={moveToRole}
-          />
-        </div>
+        // Só consulta: todas as pessoas do evento, sem filtros nem busca.
+        <StaffByRole eventId={eventId} filters={{ search: '', role: { kind: 'all' }, room: { kind: 'all' }, attendance: null, allocated: null }} refreshKey={boardRefresh + refreshToken} />
       )}
 
-      <ImportStaffDialog eventId={eventId} open={importOpen} onOpenChange={setImportOpen} onImported={afterChange} />
-      <LinkCollaboratorsDialog eventId={eventId} roles={roles} open={linkOpen} onOpenChange={setLinkOpen} onLinked={afterChange} />
-      <StaffFormDialog eventId={eventId} roles={roles} rooms={rooms} open={formOpen} onOpenChange={setFormOpen} member={editing} onSaved={afterChange} />
+      <AddStaffDialog eventId={eventId} roles={roles} roomNumbers={roomNumbers} open={addOpen} onOpenChange={setAddOpen} onSaved={afterChange} />
       <ConfirmDialog
         open={removing !== undefined}
         onOpenChange={(open) => !open && setRemoving(undefined)}
@@ -378,23 +356,6 @@ export function StaffPanel({ eventId, roles, rooms, onChanged }: StaffPanelProps
         }}
       />
     </div>
-  )
-}
-
-function ViewTab({ active, onClick, icon, label }: { active: boolean; onClick: () => void; icon: React.ReactNode; label: string }) {
-  return (
-    <button
-      type="button"
-      role="tab"
-      aria-selected={active}
-      onClick={onClick}
-      className={`inline-flex min-h-11 items-center gap-2 border-b-2 px-4 text-sm font-medium transition-colors ${
-        active ? 'border-primary text-primary' : 'border-transparent text-muted-foreground hover:border-line hover:text-ink'
-      }`}
-    >
-      {icon}
-      {label}
-    </button>
   )
 }
 
@@ -464,7 +425,7 @@ const staffColumns: ColumnDef<StaffMember>[] = [
     id: 'room',
     header: ({ column }) => <DataGridColumnHeader title="Sala" column={column} />,
     meta: { headerTitle: 'Sala' },
-    size: 90,
+    size: 130,
     cell: ({ row, table }) => {
       const ctx = contextOf(table.options.meta)
       return (
@@ -473,6 +434,17 @@ const staffColumns: ColumnDef<StaffMember>[] = [
           value={row.original.room ?? ''}
           maxLength={50}
           disabled={false}
+          display={
+            row.original.roomUnregistered ? (
+              <span className="text-warning" title="Esta sala não está cadastrada no evento. Corrija o número ou cadastre a sala.">
+                <span className="flex items-center justify-center gap-1 font-medium">
+                  <TriangleAlert aria-hidden="true" className="size-3.5 shrink-0" />
+                  {row.original.room}
+                </span>
+                <span className="block text-xs">Não cadastrada</span>
+              </span>
+            ) : undefined
+          }
           onSave={(value) => ctx.saveField(row.original, { room: value || null })}
         />
       )
@@ -496,6 +468,7 @@ const staffColumns: ColumnDef<StaffMember>[] = [
           onSave={(value) => ctx.saveField(row.original, { fullName: value })}
           display={
             <span className="font-medium">
+              {row.original.isFavorite && <Star aria-label="Favorito: " className="mr-1.5 inline-block size-3.5 align-[-0.15em] fill-warning text-warning" />}
               {row.original.fullName}
               {row.original.notes && <StickyNote aria-label="Possui observação" className="size-3.5 shrink-0 text-warning lg:hidden" />}
             </span>
@@ -539,6 +512,16 @@ const staffColumns: ColumnDef<StaffMember>[] = [
           onChange={(roleId) => void ctx.saveField(row.original, { roleId })}
         />
       )
+    },
+  },
+  {
+    id: 'preferredRoles',
+    header: ({ column }) => <DataGridColumnHeader title="Função de interesse" column={column} />,
+    meta: { headerTitle: 'Função de interesse', headerClassName: 'hidden md:table-cell', cellClassName: 'hidden md:table-cell' },
+    size: 190,
+    cell: ({ row, table }) => {
+      const ctx = contextOf(table.options.meta)
+      return <InterestRoles member={row.original} onApply={(roleId) => void ctx.saveField(row.original, { roleId })} />
     },
   },
   {

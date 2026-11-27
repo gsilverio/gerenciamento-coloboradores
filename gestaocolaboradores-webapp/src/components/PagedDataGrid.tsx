@@ -39,6 +39,8 @@ interface PagedDataGridProps<T extends { id: string }> {
   onPageChange: (page: number) => void;
   onPageSizeChange: (pageSize: number) => void;
   onReload: () => void;
+  /** Esconde o "Atualizar" da barra quando a tela já tem o seu. */
+  hideReload?: boolean;
   emptyMessage: string;
   /** Ações à esquerda na barra superior da grade (ex.: "Adicionar"). */
   actions?: ReactNode;
@@ -52,6 +54,8 @@ interface PagedDataGridProps<T extends { id: string }> {
   };
   /** Legenda exibida junto aos botões da barra (ex.: cores das linhas). */
   legend?: ReactNode;
+  /** Filtros da listagem, em faixa própria logo abaixo da barra (mesmo card da grade). */
+  filters?: ReactNode;
   onRowClick?: (row: T) => void;
   /** Classes adicionais por linha (ex.: destaque por situação). */
   rowClassName?: (row: T) => string | undefined;
@@ -77,6 +81,16 @@ const emptyLayout: GridLayout = {
   columnOrder: [],
   columnPinning: {},
 };
+
+/**
+ * Largura máxima ao redimensionar: até o dobro da padrão, entre 240px e 600px.
+ * Fica no columnDef para valer no arraste e também para larguras já salvas (o TanStack limita no getSize).
+ */
+function withMaxSize<T>(column: ColumnDef<T>): ColumnDef<T> {
+  if (column.maxSize !== undefined) return column;
+  const defaultSize = column.size ?? 150;
+  return { ...column, maxSize: Math.max(defaultSize, Math.min(600, Math.max(240, defaultSize * 2))) };
+}
 
 function readLayout(key: string): GridLayout {
   try {
@@ -139,10 +153,22 @@ export function PagedDataGrid<T extends { id: string }>(
     clearGridLayout(storageKey);
     setLayoutState({ version: layoutVersion, layout: emptyLayout });
   };
+  const defaultSizes = new Map(
+    props.columns.map((column) => [column.id ?? "", column.size ?? 150]),
+  );
+  const isLayoutCustomized =
+    Object.entries(layout.columnSizing).some(
+      ([id, size]) => defaultSizes.get(id) !== size,
+    ) ||
+    Object.values(layout.columnVisibility).some((visible) => !visible) ||
+    (layout.columnOrder.length > 0 &&
+      layout.columnOrder.join("|") !== defaultColumnOrder.join("|")) ||
+    (layout.columnPinning.left?.length ?? 0) > 0 ||
+    (layout.columnPinning.right?.length ?? 0) > 0;
 
   const table = useReactTable({
     data: rows,
-    columns: props.columns,
+    columns: props.columns.map(withMaxSize),
     meta: props.meta,
     getRowId: (row) => row.id,
     getCoreRowModel: getCoreRowModel(),
@@ -179,6 +205,7 @@ export function PagedDataGrid<T extends { id: string }>(
   return (
     <section
       aria-label={props.label}
+      data-tour="grid"
       aria-busy={loading}
       className="overflow-hidden rounded-xl border border-[#cbd5e1] bg-card shadow-xs [&_td]:!border-[#cbd5e1] [&_th]:!border-e-[#cbd5e1]"
     >
@@ -217,18 +244,23 @@ export function PagedDataGrid<T extends { id: string }>(
           bodyRow: LIST_BODY_ROW_CLASS,
         }}
       >
-        <div className="flex w-full flex-wrap items-start justify-between gap-3 border-b border-[#cbd5e1] px-4 py-3">
+        <div
+          data-tour="grid-toolbar"
+          className="flex w-full flex-wrap items-start justify-between gap-3 border-b border-[#cbd5e1] px-4 py-3"
+        >
           <div className="flex flex-wrap items-center gap-2">
-            <Button
-              type="button"
-              variant="light"
-              size="md"
-              onClick={props.onReload}
-              disabled={loading}
-              aria-label={`Atualizar listagem de ${props.noun}`}
-            >
-              <RefreshCw className={loading ? "animate-spin" : ""} /> Atualizar
-            </Button>
+            {!props.hideReload && (
+              <Button
+                type="button"
+                variant="light"
+                size="md"
+                onClick={props.onReload}
+                disabled={loading}
+                aria-label={`Atualizar listagem de ${props.noun}`}
+              >
+                <RefreshCw className={loading ? "animate-spin" : ""} /> Atualizar
+              </Button>
+            )}
             {props.actions}
             <span className="sr-only" role="status" aria-live="polite">
               {loading && !data
@@ -259,9 +291,32 @@ export function PagedDataGrid<T extends { id: string }>(
               <DataGridColumnVisibility
                 table={table}
                 onReset={resetLayout}
+                canReset={isLayoutCustomized}
                 trigger={
-                  <Button type="button" variant="light" size="md">
+                  <Button
+                    data-tour="grid-columns"
+                    type="button"
+                    variant="light"
+                    size="md"
+                    className="relative"
+                    aria-label={
+                      isLayoutCustomized
+                        ? "Colunas (personalizadas neste navegador)"
+                        : "Colunas"
+                    }
+                    title={
+                      isLayoutCustomized
+                        ? "Colunas personalizadas. Restaure o padrão por aqui."
+                        : undefined
+                    }
+                  >
                     <Settings2 /> Colunas
+                    {isLayoutCustomized && (
+                      <span
+                        aria-hidden="true"
+                        className="absolute -right-1 -top-1 size-2.5 rounded-full border-2 border-white bg-primary"
+                      />
+                    )}
                   </Button>
                 }
               />
@@ -269,6 +324,7 @@ export function PagedDataGrid<T extends { id: string }>(
             {props.legend}
           </div>
         </div>
+        {props.filters && <div className="w-full border-b border-[#cbd5e1] bg-canvas px-4 py-3">{props.filters}</div>}
         {error && (
           <div className="p-3">
             <ErrorAlert error={error} onRetry={props.onReload} />

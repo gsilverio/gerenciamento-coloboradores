@@ -12,7 +12,7 @@ public static class DefaultTenant
     /// <summary>Nome inicial.</summary>
     public const string Name = "Coordenação Yuri";
 
-    /// <summary>Slug inicial (link público <c>/t/coordenacao-yuri/trabalhe-conosco</c>).</summary>
+    /// <summary>Slug inicial (identificador interno da empresa; os links públicos usam código opaco).</summary>
     public const string Slug = "coordenacao-yuri";
 
     /// <summary>Instante fixo do seed.</summary>

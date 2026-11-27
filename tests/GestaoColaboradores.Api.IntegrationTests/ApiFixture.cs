@@ -1,5 +1,6 @@
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
+using GestaoColaboradores.Api.Domain.Collaborators;
 using GestaoColaboradores.Api.Domain.Tenants;
 using GestaoColaboradores.Api.Infrastructure.Persistence;
 using GestaoColaboradores.Api.Infrastructure.Tenancy;
@@ -62,6 +63,25 @@ public sealed class ApiFixture : IAsyncLifetime
         await using var scope = Api.Services.CreateAsyncScope();
         scope.ServiceProvider.GetRequiredService<TenantContext>().Set(tenantId, role: null);
         await action(scope.ServiceProvider.GetRequiredService<AppDbContext>());
+    }
+
+    /// <summary>Endereço do cadastro público ("Trabalhe Conosco") do tenant padrão, com o link atual ou um gerado agora.</summary>
+    public async Task<string> SignUpPathAsync()
+    {
+        using var client = CreateClient();
+        return await TestData.SignUpPathAsync(client);
+    }
+
+    /// <summary>Grava um link de cadastro válido (no relógio dos testes) para <paramref name="tenantId"/> e devolve o código.</summary>
+    public async Task<string> IssueSignUpLinkAsync(Guid tenantId)
+    {
+        var link = SignUpLink.Issue(tenantId, Api.Services.GetRequiredService<TimeProvider>().GetUtcNow());
+        await InTenantAsync(tenantId, async dbContext =>
+        {
+            dbContext.SignUpLinks.Add(link);
+            await dbContext.SaveChangesAsync();
+        });
+        return link.Code;
     }
 
     /// <summary>Cria um tenant ativo extra (slug único) e devolve o Id.</summary>

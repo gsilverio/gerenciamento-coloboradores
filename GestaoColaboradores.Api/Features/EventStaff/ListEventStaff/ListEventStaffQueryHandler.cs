@@ -16,9 +16,10 @@ namespace GestaoColaboradores.Api.Features.EventStaff.ListEventStaff;
 /// <param name="WithoutRole">Somente colaboradores sem função (pré-cadastros).</param>
 /// <param name="Room">Sala (comparação sem diferenciar acentos/caixa).</param>
 /// <param name="WithoutRoom">Somente colaboradores sem sala.</param>
+/// <param name="UnregisteredRoom">Somente colaboradores com sala digitada fora das cadastradas no evento.</param>
 /// <param name="Attendance">Presença.</param>
 /// <param name="Allocated">Alocação confirmada (true) ou não (false).</param>
-public sealed record ListEventStaffQuery(string? Search, Guid? RoleId, bool? WithoutRole, string? Room, bool? WithoutRoom, AttendanceStatus? Attendance, bool? Allocated);
+public sealed record ListEventStaffQuery(string? Search, Guid? RoleId, bool? WithoutRole, string? Room, bool? WithoutRoom, bool? UnregisteredRoom, AttendanceStatus? Attendance, bool? Allocated);
 
 /// <summary>Lista os colaboradores do evento ordenados por sala, função e nome (sem sala e sem função por último).</summary>
 public sealed class ListEventStaffQueryHandler(AppDbContext dbContext)
@@ -59,7 +60,10 @@ public sealed class ListEventStaffQueryHandler(AppDbContext dbContext)
             }
         }
 
-        var ordered = EventStaffMemberResponse.OrderForListing(EventStaffMemberResponse.Join(staff, dbContext.StaffRoles.AsNoTracking()));
+        var rows = EventStaffMemberResponse.Join(staff, dbContext.StaffRoles.AsNoTracking(), dbContext.EventRooms.AsNoTracking(), dbContext.TenantCollaborators.AsNoTracking());
+        if (query.UnregisteredRoom == true)
+            rows = rows.Where(row => row.RoomUnregistered);
+        var ordered = EventStaffMemberResponse.OrderForListing(rows);
         var page = await EventStaffMemberResponse.Project(ordered).ToPageAsync(pagination, cancellationToken);
         return Result<Page<EventStaffMemberResponse>>.Success(page);
     }

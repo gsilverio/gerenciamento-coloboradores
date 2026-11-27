@@ -33,7 +33,7 @@ interface AddMemberDialogProps {
 export function AddMemberDialog({ open, onOpenChange, ...props }: AddMemberDialogProps) {
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-w-lg">{open && <AddMemberForm {...props} onClose={() => onOpenChange(false)} />}</DialogContent>
+      <DialogContent >{open && <AddMemberForm {...props} onClose={() => onOpenChange(false)} />}</DialogContent>
     </Dialog>
   )
 }

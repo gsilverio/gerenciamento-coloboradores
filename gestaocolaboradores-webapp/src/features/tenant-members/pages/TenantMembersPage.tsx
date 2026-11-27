@@ -1,10 +1,10 @@
 import { useState } from 'react'
 import type { ColumnDef, RowData, TableMeta } from '@tanstack/react-table'
-import { KeyRound, MoreHorizontal, Plus, UserCog } from 'lucide-react'
+import { KeyRound, Plus, UserCog } from 'lucide-react'
 import { DataGridColumnHeader } from '../../../components/data-grid/data-grid-column-header'
+import { PageHeader } from '../../../components/ListPage'
 import { PagedDataGrid } from '../../../components/PagedDataGrid'
 import { Button } from '../../../components/ui/button'
-import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '../../../components/ui/dropdown-menu'
 import { useDebouncedValue } from '../../../hooks/useDebouncedValue'
 import { usePagedRemote } from '../../../hooks/useRemote'
 import { useAuth } from '../../auth/hooks/useAuth'
@@ -46,17 +46,12 @@ export function TenantMembersPage() {
 
   return (
     <div className="flex flex-col gap-4">
-      <header className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h1 className="text-xl font-semibold">Usuários</h1>
-          <p className="text-sm text-muted-foreground">
-            Quem acessa {tenant.name}. {isOwner ? 'Como responsável, você gerencia todos os papéis.' : 'Como administrador, você gerencia usuários com papel Membro.'}
-          </p>
-        </div>
-        <Button type="button" variant="primary" onClick={() => setAdding(true)}>
-          <Plus /> Incluir usuário
-        </Button>
-      </header>
+      <PageHeader
+        title="Usuários"
+        description={`Quem acessa ${tenant.name}. ${isOwner ? 'Como responsável, você gerencia todos os papéis.' : 'Como administrador, você gerencia usuários com papel Membro.'}`}
+        refreshing={members.status === 'loading'}
+        onRefresh={members.reload}
+      />
 
       <PagedDataGrid
         storageKey="gestao-colaboradores:tenant-members-grid-columns"
@@ -72,6 +67,12 @@ export function TenantMembersPage() {
         onPageChange={members.setPage}
         onPageSizeChange={members.setPageSize}
         onReload={members.reload}
+        hideReload
+        actions={
+          <Button data-tour="new-member" type="button" variant="primary" size="md" onClick={() => setAdding(true)}>
+            <Plus /> Incluir usuário
+          </Button>
+        }
         search={{ value: search, onChange: setSearch, placeholder: 'Buscar por e-mail' }}
         rowClassName={(member) => (member.isActive ? undefined : 'text-muted-foreground')}
         emptyMessage={search ? 'Nenhum usuário encontrado.' : 'Nenhum usuário nesta empresa.'}
@@ -142,7 +143,7 @@ const memberColumns: ColumnDef<TenantMember>[] = [
     meta: { headerTitle: 'Situação' },
     size: 200,
     cell: ({ row }) => (
-      <span className="flex flex-col">
+      <span className="flex flex-col items-center">
         <span className="inline-flex items-center gap-1.5">
           <span aria-hidden="true" className={`size-2 rounded-full ${row.original.isActive ? 'bg-success' : 'bg-muted-foreground'}`} />
           {row.original.isActive ? 'Ativo' : 'Sem acesso'}
@@ -160,12 +161,12 @@ const memberColumns: ColumnDef<TenantMember>[] = [
   },
   {
     id: 'actions',
-    header: () => <span className="sr-only">Ações</span>,
+    header: () => <span className="sr-only">Opções</span>,
     enableHiding: false,
     enablePinning: false,
     enableResizing: false,
-    size: 56,
-    meta: { cellClassName: 'text-center' },
+    size: 96,
+    meta: { headerTitle: 'Opções', cellClassName: 'text-center' },
     cell: ({ row, table }) => {
       const ctx = contextOf(table.options.meta)
       const member = row.original
@@ -173,33 +174,36 @@ const memberColumns: ColumnDef<TenantMember>[] = [
       const canReset = ctx.canResetPassword(member)
       if (!canManage && !canReset) return null
       return (
-        <DropdownMenu>
-          <DropdownMenuTrigger asChild>
+        <span className="inline-flex items-center gap-1" onKeyDown={(event) => event.stopPropagation()}>
+          {canManage && (
             <Button
               type="button"
               variant="ghost"
               mode="icon"
               size="icon"
-              className="size-9 text-muted-foreground"
-              aria-label={`Ações de ${member.displayName}`}
-              onKeyDown={(event) => event.stopPropagation()}
+              className="size-9 text-muted-foreground hover:bg-primary/10 hover:text-primary"
+              aria-label={`Alterar acesso de ${member.displayName}`}
+              title="Alterar acesso"
+              onClick={() => ctx.edit(member)}
             >
-              <MoreHorizontal />
+              <UserCog />
             </Button>
-          </DropdownMenuTrigger>
-          <DropdownMenuContent align="end" className="w-52">
-            {canManage && (
-              <DropdownMenuItem className="min-h-10 cursor-pointer gap-3" onSelect={() => ctx.edit(member)}>
-                <UserCog aria-hidden="true" className="text-muted-foreground" /> Alterar acesso
-              </DropdownMenuItem>
-            )}
-            {canReset && (
-              <DropdownMenuItem className="min-h-10 cursor-pointer gap-3" onSelect={() => ctx.resetPassword(member)}>
-                <KeyRound aria-hidden="true" className="text-muted-foreground" /> Redefinir senha
-              </DropdownMenuItem>
-            )}
-          </DropdownMenuContent>
-        </DropdownMenu>
+          )}
+          {canReset && (
+            <Button
+              type="button"
+              variant="ghost"
+              mode="icon"
+              size="icon"
+              className="size-9 text-muted-foreground hover:bg-primary/10 hover:text-primary"
+              aria-label={`Redefinir senha de ${member.displayName}`}
+              title="Redefinir senha"
+              onClick={() => ctx.resetPassword(member)}
+            >
+              <KeyRound />
+            </Button>
+          )}
+        </span>
       )
     },
   },

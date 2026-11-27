@@ -1,29 +1,18 @@
 import { useState } from 'react'
-import { ChevronDown, Pencil, StickyNote, Trash2 } from 'lucide-react'
+import { CircleCheck, CircleX, ChevronDown, CircleDashed, StickyNote, TriangleAlert } from 'lucide-react'
 import { ErrorAlert } from '../../../components/ErrorAlert'
-import { Button } from '../../../components/ui/button'
 import { Skeleton } from '../../../components/ui/skeleton'
 import { useRemote } from '../../../hooks/useRemote'
 import { formatCpf } from '../format'
 import { listAllStaff } from '../services/eventsService'
 import { staffToneClass } from '../staffTone'
-import type { AttendanceStatus, RoleOption, StaffFilters, StaffMember } from '../types'
-import { AllocationControl } from './AllocationControl'
-import { AttendanceControl } from './AttendanceControl'
-import { RoleSelect } from './RoleSelect'
+import { attendanceLabels, type StaffFilters, type StaffMember } from '../types'
 
 interface StaffByRoleProps {
   eventId: string
-  roles: RoleOption[]
   filters: StaffFilters
   /** Muda após cada alteração confirmada, forçando nova consulta. */
   refreshKey: number
-  onEdit: (member: StaffMember) => void
-  onRemove: (member: StaffMember) => void
-  onAttendance: (member: StaffMember, value: AttendanceStatus) => void
-  onAllocation: (member: StaffMember, value: boolean) => void
-  /** Troca de função pelo select da linha (null = sem função). */
-  onChangeRole: (member: StaffMember, roleId: string | null) => void
 }
 
 interface RoleGroup {
@@ -33,14 +22,13 @@ interface RoleGroup {
 }
 
 /**
- * Visualização por função: uma seção por função **que tem colaboradores neste evento** (com os filtros atuais),
- * "Sem função" primeiro. Cada seção é uma lista compacta alinhada como tabela, recolhível, com totais no cabeçalho.
+ * Visualização por função, só para consulta (as alterações são feitas na Lista): uma seção por função **que tem colaboradores
+ * neste evento** (com os filtros atuais), "Sem função" primeiro, com totais no cabeçalho. Todas começam fechadas.
  */
-export function StaffByRole(props: StaffByRoleProps) {
-  const { eventId, filters, refreshKey } = props
+export function StaffByRole({ eventId, filters, refreshKey }: StaffByRoleProps) {
   const dataKey = `${eventId}|${JSON.stringify(filters)}`
   const staff = useRemote(`${dataKey}|${refreshKey}`, (signal) => listAllStaff(eventId, filters, signal), dataKey)
-  const [collapsed, setCollapsed] = useState<ReadonlySet<string>>(new Set())
+  const [expanded, setExpanded] = useState<ReadonlySet<string>>(new Set())
 
   if (staff.status === 'error') return <ErrorAlert error={staff.error} onRetry={staff.reload} />
   if (!staff.data) return <Skeleton className="h-64 w-full rounded-xl" />
@@ -55,7 +43,7 @@ export function StaffByRole(props: StaffByRoleProps) {
   }
 
   const toggle = (key: string) =>
-    setCollapsed((current) => {
+    setExpanded((current) => {
       const next = new Set(current)
       if (next.has(key)) next.delete(key)
       else next.add(key)
@@ -65,7 +53,7 @@ export function StaffByRole(props: StaffByRoleProps) {
   return (
     <div className={`flex flex-col gap-3 ${staff.status === 'loading' ? 'opacity-70' : ''}`} aria-busy={staff.status === 'loading'}>
       {groups.map((group) => (
-        <RoleSection key={group.key} group={group} open={!collapsed.has(group.key)} onToggle={() => toggle(group.key)} view={props} />
+        <RoleSection key={group.key} group={group} open={expanded.has(group.key)} onToggle={() => toggle(group.key)} />
       ))}
     </div>
   )
@@ -86,7 +74,7 @@ function groupByRole(members: StaffMember[]): RoleGroup[] {
   })
 }
 
-function RoleSection({ group, open, onToggle, view }: { group: RoleGroup; open: boolean; onToggle: () => void; view: StaffByRoleProps }) {
+function RoleSection({ group, open, onToggle }: { group: RoleGroup; open: boolean; onToggle: () => void }) {
   const present = group.members.filter((m) => m.attendance === 'Present').length
   const absent = group.members.filter((m) => m.attendance === 'Absent').length
   const allocated = group.members.filter((m) => m.allocated).length
@@ -123,31 +111,32 @@ function RoleSection({ group, open, onToggle, view }: { group: RoleGroup; open: 
 
       {open && (
         <div className="overflow-x-auto">
-          <table className="w-full min-w-[860px] table-fixed text-sm">
+          <table className="w-full min-w-[640px] table-fixed text-sm">
             <colgroup>
               <col className="w-20" />
               <col />
               <col className="w-36" />
-              <col className="w-48" />
               <col className="w-40" />
-              <col className="w-32" />
-              <col className="w-24" />
+              <col className="w-36" />
             </colgroup>
-            <thead className="sr-only">
-              <tr>
-                <th>Sala</th>
-                <th>Nome</th>
-                <th>CPF</th>
-                <th>Função</th>
-                <th>Presença</th>
-                <th>Alocado</th>
-                <th>Ações</th>
+            <thead className="bg-canvas text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+              <tr className="border-b border-line">
+                <th scope="col" className="px-4 py-2 text-center font-semibold">Sala</th>
+                <th scope="col" className="px-3 py-2 text-left font-semibold">Nome</th>
+                <th scope="col" className="px-3 py-2 text-center font-semibold">CPF</th>
+                <th scope="col" className="px-3 py-2 text-center font-semibold">Presença</th>
+                <th scope="col" className="px-3 py-2 text-center font-semibold">Alocação</th>
               </tr>
             </thead>
             <tbody>
               {group.members.map((member) => (
                 <tr key={member.id} className={`border-b border-line last:border-b-0 ${staffToneClass(member) ?? 'hover:bg-canvas/60'}`}>
-                  <td className="px-4 py-2 text-center text-muted-foreground tabular-nums">{member.room ?? '—'}</td>
+                  <td className="px-4 py-2 text-center text-muted-foreground tabular-nums">
+                    <span className={member.roomUnregistered ? 'inline-flex items-center gap-1 font-medium text-warning' : undefined}>
+                      {member.room ?? '—'}
+                      {member.roomUnregistered && <TriangleAlert aria-label="Sala não cadastrada neste evento" className="size-3.5 shrink-0" />}
+                    </span>
+                  </td>
                   <td className="px-3 py-2">
                     <div className="flex min-w-0 items-center gap-1.5">
                       <span className="truncate font-medium text-ink" title={member.fullName}>
@@ -161,32 +150,17 @@ function RoleSection({ group, open, onToggle, view }: { group: RoleGroup; open: 
                     </div>
                   </td>
                   <td className="px-3 py-2 text-center text-muted-foreground tabular-nums">{formatCpf(member.cpf)}</td>
-                  <td className="px-3 py-2">
-                    <RoleSelect member={member} roles={view.roles} onChange={(roleId) => view.onChangeRole(member, roleId)} />
-                  </td>
-                  <td className="px-3 py-2">
-                    <AttendanceControl name={member.fullName} value={member.attendance} busy={false} onChange={(value) => view.onAttendance(member, value)} />
+                  <td className="px-3 py-2 text-center">
+                    <AttendanceBadge value={member.attendance} />
                   </td>
                   <td className="px-3 py-2 text-center">
-                    <AllocationControl name={member.fullName} allocated={member.allocated} busy={false} onChange={(value) => view.onAllocation(member, value)} />
-                  </td>
-                  <td className="px-3 py-2">
-                    <div className="flex items-center justify-center gap-1">
-                      <Button type="button" variant="ghost" mode="icon" size="icon" className="size-8 text-muted-foreground" aria-label={`Editar ${member.fullName}`} onClick={() => view.onEdit(member)}>
-                        <Pencil />
-                      </Button>
-                      <Button
-                        type="button"
-                        variant="ghost"
-                        mode="icon"
-                        size="icon"
-                        className="size-8 text-muted-foreground hover:bg-danger/10 hover:text-danger"
-                        aria-label={`Remover ${member.fullName} do evento`}
-                        onClick={() => view.onRemove(member)}
-                      >
-                        <Trash2 />
-                      </Button>
-                    </div>
+                    <span
+                      className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-medium ring-1 ${
+                        member.allocated ? 'bg-success/10 text-success ring-success/30' : 'bg-muted text-muted-foreground ring-line'
+                      }`}
+                    >
+                      {member.allocated ? 'Alocado' : 'Não alocado'}
+                    </span>
                   </td>
                 </tr>
               ))}
@@ -195,5 +169,21 @@ function RoleSection({ group, open, onToggle, view }: { group: RoleGroup; open: 
         </div>
       )}
     </section>
+  )
+}
+
+/** Presença em selo com ícone e texto (nunca só cor). */
+function AttendanceBadge({ value }: { value: StaffMember['attendance'] }) {
+  const style =
+    value === 'Present'
+      ? { tone: 'bg-success/10 text-success ring-success/30', icon: <CircleCheck aria-hidden="true" className="size-3.5" /> }
+      : value === 'Absent'
+        ? { tone: 'bg-danger/10 text-danger ring-danger/30', icon: <CircleX aria-hidden="true" className="size-3.5" /> }
+        : { tone: 'bg-muted text-muted-foreground ring-line', icon: <CircleDashed aria-hidden="true" className="size-3.5" /> }
+  return (
+    <span className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-xs font-medium ring-1 ${style.tone}`}>
+      {style.icon}
+      {attendanceLabels[value]}
+    </span>
   )
 }

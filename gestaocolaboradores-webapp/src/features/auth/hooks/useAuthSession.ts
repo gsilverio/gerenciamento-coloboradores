@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { onSessionExpired } from '../../../services/session'
 import * as authService from '../services/authService'
-import type { AuthContextValue, AuthState } from '../types'
+import type { AuthContextValue, AuthState, Tutorial } from '../types'
 
 const anonymous: AuthState = { status: 'anonymous', user: null }
 
@@ -53,8 +53,22 @@ export function useAuthSession(): AuthContextValue {
     setState({ status: 'authenticated', user: await authService.getCurrentUser() })
   }, [])
 
+  const completeTutorial = useCallback(async (tutorial: Tutorial) => {
+    // Marcado já na sessão: uma falha de rede não deve reabrir o tutorial a cada navegação (volta no próximo acesso).
+    setState((current) =>
+      current.status !== 'authenticated' || current.user.completedTutorials.includes(tutorial)
+        ? current
+        : { ...current, user: { ...current.user, completedTutorials: [...current.user.completedTutorials, tutorial] } },
+    )
+    try {
+      await authService.completeTutorial(tutorial)
+    } catch {
+      // Sem efeito para a tarefa da pessoa; o tutorial reaparece no próximo acesso.
+    }
+  }, [])
+
   return useMemo(
-    () => ({ state, signIn, signOut, changePassword, switchTenant }),
-    [state, signIn, signOut, changePassword, switchTenant],
+    () => ({ state, signIn, signOut, changePassword, switchTenant, completeTutorial }),
+    [state, signIn, signOut, changePassword, switchTenant, completeTutorial],
   )
 }

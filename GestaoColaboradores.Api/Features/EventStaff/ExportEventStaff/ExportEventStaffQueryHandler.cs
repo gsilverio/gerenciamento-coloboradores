@@ -35,7 +35,7 @@ public sealed class ExportEventStaffQueryHandler(AppDbContext dbContext, ILogger
 
         var members = await EventStaffMemberResponse.Project(EventStaffMemberResponse.OrderForListing(EventStaffMemberResponse.Join(
                 dbContext.EventStaffMembers.AsNoTracking().Where(s => s.EventId == eventId),
-                dbContext.StaffRoles.AsNoTracking())))
+                dbContext.StaffRoles.AsNoTracking(), dbContext.EventRooms.AsNoTracking(), dbContext.TenantCollaborators.AsNoTracking())))
             .ToListAsync(cancellationToken);
 
         using var workbook = new XLWorkbook();

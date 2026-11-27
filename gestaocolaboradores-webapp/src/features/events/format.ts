@@ -11,6 +11,20 @@ export function maskCpfInput(value: string): string {
   return digits.length > 9 ? `${base}-${digits.slice(9)}` : base
 }
 
+/** Confere tamanho e dígitos verificadores (a API valida de novo); devolve a mensagem de erro ou null. */
+export function cpfError(value: string): string | null {
+  const digits = cpfDigits(value)
+  if (digits.length !== 11) return 'Informe os 11 dígitos do CPF.'
+  const checkDigit = (length: number) => {
+    let sum = 0
+    for (let index = 0; index < length; index++) sum += Number(digits[index]) * (length + 1 - index)
+    const remainder = sum % 11
+    return remainder < 2 ? 0 : 11 - remainder
+  }
+  const valid = !/^(\d)\1{10}$/.test(digits) && checkDigit(9) === Number(digits[9]) && checkDigit(10) === Number(digits[10])
+  return valid ? null : 'CPF inválido. Confira os números.'
+}
+
 export function cpfDigits(value: string): string {
   return value.replace(/\D/g, '')
 }

@@ -1,10 +1,13 @@
-import { ShieldCheck, Users } from 'lucide-react'
+import { ArrowLeft, ShieldCheck, Users } from 'lucide-react'
 import type { ReactNode } from 'react'
+import { Button } from '../../../components/ui/button'
 
 interface AuthShellProps {
   title: string
   description?: string
   children: ReactNode
+  /** Volta à etapa anterior; mostra "Voltar" ao lado do título. */
+  onBack?: () => void
   /** Largura do painel: `md` para login/senha, `xl` para formulários longos (Trabalhe Conosco). */
   size?: 'md' | 'xl'
   /** Rodapé abaixo do painel; padrão: aviso de acesso restrito; `null` omite. */
@@ -15,7 +18,7 @@ interface AuthShellProps {
  * Moldura das telas fora da aplicação (login, troca obrigatória de senha e Trabalhe Conosco): formulário centralizado
  * num painel sobre fundo com a cor da marca no topo, identificação do sistema acima e aviso abaixo.
  */
-export function AuthShell({ title, description, children, size = 'md', footnote }: AuthShellProps) {
+export function AuthShell({ title, description, children, onBack, size = 'md', footnote }: AuthShellProps) {
   return (
     <div className="relative isolate flex min-h-dvh flex-col items-center justify-center overflow-hidden bg-canvas px-4 py-10">
       {/* Faixa da marca atrás do painel, com grade sutil; puramente decorativa. */}
@@ -34,9 +37,16 @@ export function AuthShell({ title, description, children, size = 'md', footnote 
 
         <section aria-labelledby="auth-title" className="rounded-xl border border-line bg-surface px-6 py-8 shadow-xl shadow-ink/10 sm:px-10">
           <div className="text-center">
-            <h1 id="auth-title" className="text-2xl font-semibold tracking-tight">
-              {title}
-            </h1>
+            <div className={onBack ? 'grid grid-cols-[auto_1fr_auto] items-center gap-2 sm:grid-cols-[6.5rem_1fr_6.5rem]' : undefined}>
+              {onBack && (
+                <Button type="button" variant="outline" className="h-11 min-w-11 justify-self-start" aria-label="Voltar" onClick={onBack}>
+                  <ArrowLeft /> <span className="hidden sm:inline">Voltar</span>
+                </Button>
+              )}
+              <h1 id="auth-title" className="text-2xl font-semibold tracking-tight">
+                {title}
+              </h1>
+            </div>
             {description && <p className="mt-2 text-sm text-muted-foreground">{description}</p>}
           </div>
           <div className="mt-8">{children}</div>

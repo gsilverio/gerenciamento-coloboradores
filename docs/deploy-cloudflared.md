@@ -122,7 +122,7 @@ Pelo navegador (de preferência em outra rede, ex.: 4G do celular):
   docker compose exec -T db psql -U gestao_colaboradores -d gestao_colaboradores -c "UPDATE \"users\" SET \"IsPlatformAdmin\" = TRUE WHERE \"NormalizedEmail\" = UPPER('pessoa@exemplo.com');"
   ```
 
-  A pessoa recarrega a página e passa a ver **Plataforma** no menu da conta. Links antigos `/trabalhe-conosco` continuam funcionando (redirecionam para `/t/coordenacao-yuri/trabalhe-conosco`).
+  A pessoa recarrega a página e passa a ver **Plataforma** no menu da conta. Os links antigos do Trabalhe Conosco (`/trabalhe-conosco` e `/t/{slug}/trabalhe-conosco`) deixaram de valer (26/11/2026): gere o link novo em **Base → Link do cadastro**.
 - [ ] **Criar usuários:** pela interface — **Plataforma → Empresas** (empresa nova com o primeiro responsável, ou "Incluir usuário") e **Usuários da empresa** (responsável/administrador). O provisionamento (`PROVISIONING_KEY` + `scripts/provision-users.ps1`) só é necessário para criar o primeiro administrador da plataforma; esvazie a chave depois.
 - [ ] **Desativar usuário, redefinir senha ou desbloquear login:** **Plataforma → Usuários** (todas as empresas) ou **Usuários da empresa** (só o acesso àquela empresa; senha só de quem pertence apenas a ela).
 

@@ -26,7 +26,7 @@ public sealed class ListEventsQueryHandler(AppDbContext dbContext)
 
         var ordered = events.OrderByDescending(e => e.Date).ThenByDescending(e => e.Id);
         var page = await EventResponse
-            .Project(ordered, dbContext.EventStaffMembers.AsNoTracking())
+            .Project(ordered, dbContext.EventStaffMembers.AsNoTracking(), dbContext.EventRooms.AsNoTracking())
             .ToPageAsync(pagination, cancellationToken);
         return Result<Page<EventResponse>>.Success(page);
     }

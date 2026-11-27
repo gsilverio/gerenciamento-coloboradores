@@ -1,11 +1,11 @@
 import { useState } from 'react'
 import type { ColumnDef, RowData, TableMeta } from '@tanstack/react-table'
-import { Plus, Search, Trash2 } from 'lucide-react'
+import { Plus, Trash2 } from 'lucide-react'
 import { ConfirmDialog } from '../../../components/ConfirmDialog'
 import { DataGridColumnHeader } from '../../../components/data-grid/data-grid-column-header'
+import { PageHeader } from '../../../components/ListPage'
 import { PagedDataGrid } from '../../../components/PagedDataGrid'
 import { Button } from '../../../components/ui/button'
-import { Input } from '../../../components/ui/input'
 import { useDebouncedValue } from '../../../hooks/useDebouncedValue'
 import { usePagedRemote } from '../../../hooks/useRemote'
 import { toApiError } from '../../../services/http'
@@ -57,20 +57,12 @@ export function RolesPage() {
 
   return (
     <div className="flex flex-col gap-4">
-      <header className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h1 className="text-xl font-semibold">Funções</h1>
-          <p className="text-sm text-muted-foreground">Catálogo usado ao alocar colaboradores em qualquer evento. Dê dois cliques em um campo para editar.</p>
-        </div>
-        <Button type="button" variant="primary" onClick={() => setFormOpen(true)}>
-          <Plus /> Nova função
-        </Button>
-      </header>
-
-      <div className="relative w-full sm:w-72">
-        <Search aria-hidden="true" className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
-        <Input aria-label="Buscar função" placeholder="Buscar função" className="pl-9" value={search} onChange={(e) => setSearch(e.target.value)} />
-      </div>
+      <PageHeader
+        title="Funções"
+        description="Catálogo usado ao alocar colaboradores em qualquer evento. Dê dois cliques em um campo para editar."
+        refreshing={roles.status === 'loading'}
+        onRefresh={roles.reload}
+      />
 
       <PagedDataGrid
         storageKey="gestao-colaboradores:roles-grid-columns"
@@ -86,6 +78,13 @@ export function RolesPage() {
         onPageChange={roles.setPage}
         onPageSizeChange={roles.setPageSize}
         onReload={roles.reload}
+        hideReload
+        actions={
+          <Button data-tour="new-role" type="button" variant="primary" size="md" onClick={() => setFormOpen(true)}>
+            <Plus /> Nova função
+          </Button>
+        }
+        search={{ value: search, onChange: setSearch, placeholder: 'Buscar função' }}
         emptyMessage={search ? 'Nenhuma função encontrada.' : 'Nenhuma função cadastrada. Use "Nova função".'}
       />
 

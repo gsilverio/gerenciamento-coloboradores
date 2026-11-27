@@ -19,9 +19,12 @@ export function RoleSelect({ member, roles, disabled, onChange }: RoleSelectProp
         <SelectTrigger
           size="sm"
           aria-label={`Função de ${member.fullName}: ${member.roleName ?? 'sem função'}`}
-          className={`h-8 w-full border-line bg-white shadow-none hover:border-muted-foreground ${member.roleId ? '' : 'text-muted-foreground italic'}`}
+          className={`h-8 w-full border-line bg-white ps-6 shadow-none hover:border-muted-foreground ${member.roleId ? '' : 'text-muted-foreground italic'}`}
         >
-          <SelectValue />
+          {/* Texto centralizado; o recuo à esquerda compensa a seta, para o centro ficar no meio do campo. */}
+          <span className="min-w-0 flex-1 truncate text-center">
+            <SelectValue />
+          </span>
         </SelectTrigger>
         <SelectContent>
           <SelectItem value={NO_ROLE}>Sem função</SelectItem>

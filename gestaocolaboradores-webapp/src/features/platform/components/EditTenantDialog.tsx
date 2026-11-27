@@ -20,7 +20,7 @@ interface EditTenantDialogProps {
 export function EditTenantDialog({ tenant, onClose, onSaved }: EditTenantDialogProps) {
   return (
     <Dialog open={tenant !== undefined} onOpenChange={(open) => !open && onClose()}>
-      <DialogContent className="max-w-lg">{tenant && <EditTenantForm key={tenant.id} tenant={tenant} onClose={onClose} onSaved={onSaved} />}</DialogContent>
+      <DialogContent >{tenant && <EditTenantForm key={tenant.id} tenant={tenant} onClose={onClose} onSaved={onSaved} />}</DialogContent>
     </Dialog>
   )
 }

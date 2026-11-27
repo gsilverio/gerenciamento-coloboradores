@@ -10,6 +10,9 @@ export interface UserTenant {
   role: TenantRole
 }
 
+/** Tutorial guiado de uma tela. */
+export type Tutorial = 'Events' | 'EventDetails' | 'EventRooms' | 'Collaborators' | 'Roles' | 'TenantMembers' | 'Platform'
+
 /** Usuário da sessão (GET /auth/me). */
 export interface CurrentUser {
   id: string
@@ -23,6 +26,8 @@ export interface CurrentUser {
   activeTenant: UserTenant | null
   /** Empresas que o usuário acessa, em ordem alfabética. */
   tenants: UserTenant[]
+  /** Tutoriais já concluídos ou dispensados, que não abrem mais sozinhos. */
+  completedTutorials: Tutorial[]
 }
 
 export type AuthState =
@@ -37,4 +42,6 @@ export interface AuthContextValue {
   changePassword: (currentPassword: string, newPassword: string) => Promise<void>
   /** Troca a empresa ativa desta aba e recarrega a sessão. */
   switchTenant: (tenantId: string) => Promise<void>
+  /** Registra o tutorial como visto; sem conexão, vale só até recarregar a página. */
+  completeTutorial: (tutorial: Tutorial) => Promise<void>
 }

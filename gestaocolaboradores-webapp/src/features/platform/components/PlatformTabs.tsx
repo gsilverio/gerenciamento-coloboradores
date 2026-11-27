@@ -1,29 +1,12 @@
-import { NavLink } from 'react-router-dom'
+import { Building2, Users } from 'lucide-react'
+import { TabLinks } from '../../../components/Tabs'
 
-const tabs = [
-  { to: '/platform/tenants', label: 'Empresas' },
-  { to: '/platform/users', label: 'Usuários' },
+const links = [
+  { to: '/platform/tenants', label: 'Empresas', icon: <Building2 aria-hidden="true" /> },
+  { to: '/platform/users', label: 'Usuários', icon: <Users aria-hidden="true" /> },
 ]
 
-/** Navegação entre as telas da plataforma (abas com indicador que não depende só da cor: barra e peso). */
+/** Navegação entre as telas da plataforma, com o visual padrão de abas. */
 export function PlatformTabs() {
-  return (
-    <nav aria-label="Administração da plataforma" className="flex gap-1 border-b border-line">
-      {tabs.map((tab) => (
-        <NavLink
-          key={tab.to}
-          to={tab.to}
-          className={({ isActive }) =>
-            [
-              '-mb-px inline-flex min-h-11 items-center border-b-2 px-3 text-sm transition-colors',
-              'focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-focus',
-              isActive ? 'border-brand font-semibold text-brand-strong' : 'border-transparent font-medium text-muted-foreground hover:text-ink',
-            ].join(' ')
-          }
-        >
-          {tab.label}
-        </NavLink>
-      ))}
-    </nav>
-  )
+  return <TabLinks label="Administração da plataforma" links={links} />
 }

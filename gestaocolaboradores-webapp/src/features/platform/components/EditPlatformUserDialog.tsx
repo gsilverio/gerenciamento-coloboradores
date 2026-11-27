@@ -28,7 +28,7 @@ interface EditPlatformUserDialogProps {
 export function EditPlatformUserDialog({ user, isSelf, onClose, onSaved }: EditPlatformUserDialogProps) {
   return (
     <Dialog open={user !== undefined} onOpenChange={(open) => !open && onClose()}>
-      <DialogContent className="max-w-2xl">
+      <DialogContent >
         {user && (
           <>
             <DialogHeader>

@@ -15,7 +15,7 @@ public static class AddEventStaffMemberEndpoints
             .WithName("AddEventStaffMember")
             .WithTags("Colaboradores do evento")
             .WithSummary("Alocar colaborador no evento")
-            .WithDescription("Inclui nome, CPF, função (catálogo), sala (texto livre) e observação. Presença inicia como Pending. CPF repetido no evento retorna 409.")
+            .WithDescription("Inclui a pessoa do CPF com função (catálogo), sala (texto livre) e observação. Quem está na base usa o nome do cadastro; quem não está entra também na base, como cadastro pendente, com o nome enviado. Presença inicia como Pending. CPF repetido no evento retorna 409.")
             .Produces<EventStaffMemberResponse>(StatusCodes.Status201Created)
             .ProducesProblem(StatusCodes.Status400BadRequest)
             .ProducesProblem(StatusCodes.Status404NotFound)

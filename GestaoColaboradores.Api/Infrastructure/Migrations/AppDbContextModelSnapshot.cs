@@ -3,6 +3,7 @@ using System;
 using GestaoColaboradores.Api.Domain.Collaborators;
 using GestaoColaboradores.Api.Domain.Events;
 using GestaoColaboradores.Api.Domain.Tenants;
+using GestaoColaboradores.Api.Domain.Tutorials;
 using GestaoColaboradores.Api.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Infrastructure;
@@ -24,8 +25,11 @@ namespace GestaoColaboradores.Api.Infrastructure.Migrations
                 .HasAnnotation("Relational:MaxIdentifierLength", 63);
 
             NpgsqlModelBuilderExtensions.HasPostgresEnum(modelBuilder, "attendance_status", new[] { "absent", "pending", "present" });
-            NpgsqlModelBuilderExtensions.HasPostgresEnum(modelBuilder, "collaborator_link_source", new[] { "migration", "sign_up" });
+            NpgsqlModelBuilderExtensions.HasPostgresEnum(modelBuilder, "collaborator_link_source", new[] { "coordination", "migration", "sign_up" });
+            NpgsqlModelBuilderExtensions.HasPostgresEnum(modelBuilder, "room_history_action", new[] { "position_added", "position_changed", "position_removed", "room_changed", "room_created", "room_deleted", "staff_changed", "staff_entered", "staff_left" });
+            NpgsqlModelBuilderExtensions.HasPostgresEnum(modelBuilder, "room_service_type", new[] { "regular", "specialized" });
             NpgsqlModelBuilderExtensions.HasPostgresEnum(modelBuilder, "tenant_role", new[] { "admin", "member", "owner" });
+            NpgsqlModelBuilderExtensions.HasPostgresEnum(modelBuilder, "tutorial", new[] { "collaborators", "event_details", "event_rooms", "events", "platform", "roles", "tenant_members" });
             NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
 
             modelBuilder.Entity("GestaoColaboradores.Api.Domain.Collaborators.Collaborator", b =>
@@ -126,6 +130,81 @@ namespace GestaoColaboradores.Api.Infrastructure.Migrations
                     b.ToTable("collaborators", (string)null);
                 });
 
+            modelBuilder.Entity("GestaoColaboradores.Api.Domain.Collaborators.PendingCollaborator", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Cpf")
+                        .IsRequired()
+                        .HasMaxLength(11)
+                        .HasColumnType("character(11)")
+                        .IsFixedLength();
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("FullName")
+                        .IsRequired()
+                        .HasMaxLength(150)
+                        .HasColumnType("character varying(150)");
+
+                    b.Property<string>("NormalizedName")
+                        .IsRequired()
+                        .HasMaxLength(150)
+                        .HasColumnType("character varying(150)");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("TenantId", "Cpf")
+                        .IsUnique();
+
+                    b.HasIndex("TenantId", "NormalizedName");
+
+                    b.ToTable("pending_collaborators", (string)null);
+                });
+
+            modelBuilder.Entity("GestaoColaboradores.Api.Domain.Collaborators.SignUpLink", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Code")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("character(32)")
+                        .IsFixedLength();
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTimeOffset>("ExpiresAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid>("Version")
+                        .IsConcurrencyToken()
+                        .HasColumnType("uuid");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Code")
+                        .IsUnique();
+
+                    b.HasIndex("TenantId")
+                        .IsUnique();
+
+                    b.ToTable("sign_up_links", (string)null);
+                });
+
             modelBuilder.Entity("GestaoColaboradores.Api.Domain.Collaborators.TenantCollaborator", b =>
                 {
                     b.Property<Guid>("Id")
@@ -134,19 +213,28 @@ namespace GestaoColaboradores.Api.Infrastructure.Migrations
                     b.Property<Guid>("CollaboratorId")
                         .HasColumnType("uuid");
 
-                    b.Property<DateTimeOffset>("ConsentAcceptedAt")
+                    b.Property<DateTimeOffset?>("ConsentAcceptedAt")
                         .HasColumnType("timestamp with time zone");
 
                     b.Property<DateTimeOffset>("CreatedAt")
                         .HasColumnType("timestamp with time zone");
 
+                    b.Property<bool>("IsFavorite")
+                        .HasColumnType("boolean");
+
                     b.Property<Guid?>("PreferredRoleId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid?>("SecondRoleId")
                         .HasColumnType("uuid");
 
                     b.Property<CollaboratorLinkSource>("Source")
                         .HasColumnType("collaborator_link_source");
 
                     b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid?>("ThirdRoleId")
                         .HasColumnType("uuid");
 
                     b.Property<DateTimeOffset>("UpdatedAt")
@@ -161,6 +249,10 @@ namespace GestaoColaboradores.Api.Infrastructure.Migrations
                     b.HasIndex("CollaboratorId");
 
                     b.HasIndex("PreferredRoleId");
+
+                    b.HasIndex("SecondRoleId");
+
+                    b.HasIndex("ThirdRoleId");
 
                     b.HasIndex("TenantId", "CollaboratorId")
                         .IsUnique();
@@ -195,6 +287,17 @@ namespace GestaoColaboradores.Api.Infrastructure.Migrations
                         .HasMaxLength(150)
                         .HasColumnType("character varying(150)");
 
+                    b.Property<string>("RegistrationCode")
+                        .HasMaxLength(32)
+                        .HasColumnType("character(32)")
+                        .IsFixedLength();
+
+                    b.Property<DateTimeOffset?>("RegistrationExpiresAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<bool>("RegistrationsEnabled")
+                        .HasColumnType("boolean");
+
                     b.Property<Guid>("TenantId")
                         .HasColumnType("uuid");
 
@@ -207,11 +310,197 @@ namespace GestaoColaboradores.Api.Infrastructure.Migrations
 
                     b.HasKey("Id");
 
+                    b.HasIndex("RegistrationCode")
+                        .IsUnique();
+
                     b.HasIndex("TenantId", "Date");
 
                     b.HasIndex("TenantId", "NormalizedName");
 
                     b.ToTable("events", (string)null);
+                });
+
+            modelBuilder.Entity("GestaoColaboradores.Api.Domain.Events.EventPosition", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("EventId")
+                        .HasColumnType("uuid");
+
+                    b.Property<int>("Quantity")
+                        .HasColumnType("integer");
+
+                    b.Property<Guid>("RoleId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("EventId");
+
+                    b.HasIndex("RoleId");
+
+                    b.HasIndex("TenantId", "EventId", "RoleId")
+                        .IsUnique();
+
+                    b.ToTable("event_positions", (string)null);
+                });
+
+            modelBuilder.Entity("GestaoColaboradores.Api.Domain.Events.EventRoom", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Block")
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid>("EventId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Floor")
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)");
+
+                    b.Property<string>("NormalizedNumber")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)");
+
+                    b.Property<string>("Notes")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)");
+
+                    b.Property<string>("Number")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)");
+
+                    b.Property<int?>("Participants")
+                        .HasColumnType("integer");
+
+                    b.Property<RoomServiceType>("ServiceType")
+                        .HasColumnType("room_service_type");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid>("Version")
+                        .IsConcurrencyToken()
+                        .HasColumnType("uuid");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("EventId");
+
+                    b.HasIndex("TenantId", "EventId", "NormalizedNumber")
+                        .IsUnique();
+
+                    b.ToTable("event_rooms", (string)null);
+                });
+
+            modelBuilder.Entity("GestaoColaboradores.Api.Domain.Events.EventRoomHistoryEntry", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid");
+
+                    b.Property<RoomHistoryAction>("Action")
+                        .HasColumnType("room_history_action");
+
+                    b.Property<string>("ActorName")
+                        .IsRequired()
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)");
+
+                    b.Property<Guid?>("ActorUserId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("EventId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Field")
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)");
+
+                    b.Property<string>("NewValue")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)");
+
+                    b.Property<DateTimeOffset>("OccurredAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("OldValue")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)");
+
+                    b.Property<Guid>("RoomId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("RoomNumber")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)");
+
+                    b.Property<string>("StaffCpf")
+                        .HasMaxLength(11)
+                        .HasColumnType("character(11)")
+                        .IsFixedLength();
+
+                    b.Property<Guid?>("StaffMemberId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("StaffName")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("EventId");
+
+                    b.HasIndex("TenantId", "RoomId", "OccurredAt");
+
+                    b.ToTable("event_room_history", (string)null);
+                });
+
+            modelBuilder.Entity("GestaoColaboradores.Api.Domain.Events.EventRoomPosition", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid");
+
+                    b.Property<int>("Quantity")
+                        .HasColumnType("integer");
+
+                    b.Property<Guid>("RoleId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("RoomId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("RoleId");
+
+                    b.HasIndex("RoomId");
+
+                    b.HasIndex("TenantId", "RoomId", "RoleId")
+                        .IsUnique();
+
+                    b.ToTable("event_room_positions", (string)null);
                 });
 
             modelBuilder.Entity("GestaoColaboradores.Api.Domain.Events.EventStaffMember", b =>
@@ -538,6 +827,22 @@ namespace GestaoColaboradores.Api.Infrastructure.Migrations
                     b.ToTable("tenant_memberships", (string)null);
                 });
 
+            modelBuilder.Entity("GestaoColaboradores.Api.Domain.Tutorials.UserTutorial", b =>
+                {
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Tutorial>("Tutorial")
+                        .HasColumnType("tutorial");
+
+                    b.Property<DateTimeOffset>("CompletedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.HasKey("UserId", "Tutorial");
+
+                    b.ToTable("user_tutorials", (string)null);
+                });
+
             modelBuilder.Entity("GestaoColaboradores.Api.Infrastructure.Identity.AppUser", b =>
                 {
                     b.Property<Guid>("Id")
@@ -692,6 +997,24 @@ namespace GestaoColaboradores.Api.Infrastructure.Migrations
                         .IsRequired();
                 });
 
+            modelBuilder.Entity("GestaoColaboradores.Api.Domain.Collaborators.PendingCollaborator", b =>
+                {
+                    b.HasOne("GestaoColaboradores.Api.Domain.Tenants.Tenant", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("GestaoColaboradores.Api.Domain.Collaborators.SignUpLink", b =>
+                {
+                    b.HasOne("GestaoColaboradores.Api.Domain.Tenants.Tenant", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
             modelBuilder.Entity("GestaoColaboradores.Api.Domain.Collaborators.TenantCollaborator", b =>
                 {
                     b.HasOne("GestaoColaboradores.Api.Domain.Collaborators.Collaborator", null)
@@ -705,6 +1028,25 @@ namespace GestaoColaboradores.Api.Infrastructure.Migrations
                         .HasForeignKey("PreferredRoleId")
                         .OnDelete(DeleteBehavior.SetNull);
 
+                    b.HasOne("GestaoColaboradores.Api.Domain.Roles.StaffRole", null)
+                        .WithMany()
+                        .HasForeignKey("SecondRoleId")
+                        .OnDelete(DeleteBehavior.SetNull);
+
+                    b.HasOne("GestaoColaboradores.Api.Domain.Tenants.Tenant", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("GestaoColaboradores.Api.Domain.Roles.StaffRole", null)
+                        .WithMany()
+                        .HasForeignKey("ThirdRoleId")
+                        .OnDelete(DeleteBehavior.SetNull);
+                });
+
+            modelBuilder.Entity("GestaoColaboradores.Api.Domain.Events.Event", b =>
+                {
                     b.HasOne("GestaoColaboradores.Api.Domain.Tenants.Tenant", null)
                         .WithMany()
                         .HasForeignKey("TenantId")
@@ -712,8 +1054,71 @@ namespace GestaoColaboradores.Api.Infrastructure.Migrations
                         .IsRequired();
                 });
 
-            modelBuilder.Entity("GestaoColaboradores.Api.Domain.Events.Event", b =>
+            modelBuilder.Entity("GestaoColaboradores.Api.Domain.Events.EventPosition", b =>
                 {
+                    b.HasOne("GestaoColaboradores.Api.Domain.Events.Event", null)
+                        .WithMany()
+                        .HasForeignKey("EventId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("GestaoColaboradores.Api.Domain.Roles.StaffRole", null)
+                        .WithMany()
+                        .HasForeignKey("RoleId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("GestaoColaboradores.Api.Domain.Tenants.Tenant", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("GestaoColaboradores.Api.Domain.Events.EventRoom", b =>
+                {
+                    b.HasOne("GestaoColaboradores.Api.Domain.Events.Event", null)
+                        .WithMany()
+                        .HasForeignKey("EventId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("GestaoColaboradores.Api.Domain.Tenants.Tenant", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("GestaoColaboradores.Api.Domain.Events.EventRoomHistoryEntry", b =>
+                {
+                    b.HasOne("GestaoColaboradores.Api.Domain.Events.Event", null)
+                        .WithMany()
+                        .HasForeignKey("EventId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("GestaoColaboradores.Api.Domain.Tenants.Tenant", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("GestaoColaboradores.Api.Domain.Events.EventRoomPosition", b =>
+                {
+                    b.HasOne("GestaoColaboradores.Api.Domain.Roles.StaffRole", null)
+                        .WithMany()
+                        .HasForeignKey("RoleId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("GestaoColaboradores.Api.Domain.Events.EventRoom", null)
+                        .WithMany("Positions")
+                        .HasForeignKey("RoomId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
                     b.HasOne("GestaoColaboradores.Api.Domain.Tenants.Tenant", null)
                         .WithMany()
                         .HasForeignKey("TenantId")
@@ -770,6 +1175,15 @@ namespace GestaoColaboradores.Api.Infrastructure.Migrations
                         .IsRequired();
                 });
 
+            modelBuilder.Entity("GestaoColaboradores.Api.Domain.Tutorials.UserTutorial", b =>
+                {
+                    b.HasOne("GestaoColaboradores.Api.Infrastructure.Identity.AppUser", null)
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
             modelBuilder.Entity("Microsoft.AspNetCore.Identity.IdentityUserClaim<System.Guid>", b =>
                 {
                     b.HasOne("GestaoColaboradores.Api.Infrastructure.Identity.AppUser", null)
@@ -795,6 +1209,11 @@ namespace GestaoColaboradores.Api.Infrastructure.Migrations
                         .HasForeignKey("UserId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
+                });
+
+            modelBuilder.Entity("GestaoColaboradores.Api.Domain.Events.EventRoom", b =>
+                {
+                    b.Navigation("Positions");
                 });
 #pragma warning restore 612, 618
         }

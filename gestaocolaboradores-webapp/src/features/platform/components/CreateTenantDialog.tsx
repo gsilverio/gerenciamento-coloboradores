@@ -37,7 +37,7 @@ interface CreateTenantDialogProps {
 export function CreateTenantDialog({ open, onOpenChange, onSaved }: CreateTenantDialogProps) {
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-w-xl">{open && <CreateTenantForm onClose={() => onOpenChange(false)} onSaved={onSaved} />}</DialogContent>
+      <DialogContent >{open && <CreateTenantForm onClose={() => onOpenChange(false)} onSaved={onSaved} />}</DialogContent>
     </Dialog>
   )
 }
@@ -101,7 +101,7 @@ function CreateTenantForm({ onClose, onSaved }: { onClose: () => void; onSaved: 
             label="Identificador público"
             required
             error={shown('slug')}
-            hint={`Link do Trabalhe Conosco: ${window.location.origin}/t/${slug || '…'}/trabalhe-conosco. Não muda depois.`}
+            hint="Identificador interno da empresa, em minúsculas, números e hífen. Não muda depois; os links públicos usam um código gerado na base."
           >
             {(control) => (
               <Input {...control} value={slug} maxLength={40} autoComplete="off" spellCheck={false} onChange={(e) => setCustomSlug(e.target.value.toLowerCase())} />

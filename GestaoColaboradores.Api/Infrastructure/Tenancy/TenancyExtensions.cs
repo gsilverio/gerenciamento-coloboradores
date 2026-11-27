@@ -12,13 +12,23 @@ namespace GestaoColaboradores.Api.Infrastructure.Tenancy;
 public sealed class AllowWithoutTenantAttribute : Attribute;
 
 /// <summary>
-/// Marca rotas públicas ("Trabalhe Conosco") cujo tenant vem do slug da rota (<c>{slug}</c>), não do token.
-/// Slug inexistente ou de tenant inativo responde 404 antes do handler.
+/// Marca rotas públicas do cadastro na base ("Trabalhe Conosco") cujo tenant vem do código do link (<c>{code}</c>), não do
+/// token. Código inexistente ou de tenant inativo responde 404 antes do handler; o prazo é conferido pelo handler.
 /// </summary>
-public sealed class PublicTenantBySlugAttribute : Attribute
+public sealed class PublicTenantBySignUpLinkAttribute : Attribute
 {
-    /// <summary>Nome do parâmetro de rota com o slug.</summary>
-    public const string RouteParameter = "slug";
+    /// <summary>Nome do parâmetro de rota com o código.</summary>
+    public const string RouteParameter = "code";
+}
+
+/// <summary>
+/// Marca rotas públicas de inscrição em evento cujo tenant vem do código do link (<c>{code}</c>). Código inexistente ou de tenant
+/// inativo responde 404 antes do handler.
+/// </summary>
+public sealed class PublicTenantByEventLinkAttribute : Attribute
+{
+    /// <summary>Nome do parâmetro de rota com o código.</summary>
+    public const string RouteParameter = "code";
 }
 
 /// <summary>Nomes das políticas de autorização por papel.</summary>
@@ -41,19 +51,24 @@ public static class TenancyEndpointConventions
     public static TBuilder AllowWithoutTenant<TBuilder>(this TBuilder builder) where TBuilder : IEndpointConventionBuilder =>
         builder.WithMetadata(new AllowWithoutTenantAttribute());
 
-    /// <summary>Rota pública no tenant do slug da rota (ver <see cref="PublicTenantBySlugAttribute"/>); continua exigindo <c>AllowAnonymous</c> explícito.</summary>
-    public static TBuilder UsePublicTenantBySlug<TBuilder>(this TBuilder builder) where TBuilder : IEndpointConventionBuilder =>
-        builder.WithMetadata(new PublicTenantBySlugAttribute());
+    /// <summary>Rota pública no tenant do link de cadastro (ver <see cref="PublicTenantBySignUpLinkAttribute"/>); continua exigindo <c>AllowAnonymous</c> explícito.</summary>
+    public static TBuilder UsePublicTenantBySignUpLink<TBuilder>(this TBuilder builder) where TBuilder : IEndpointConventionBuilder =>
+        builder.WithMetadata(new PublicTenantBySignUpLinkAttribute());
+
+    /// <summary>Rota pública no tenant do link de evento (ver <see cref="PublicTenantByEventLinkAttribute"/>); continua exigindo <c>AllowAnonymous</c> explícito.</summary>
+    public static TBuilder UsePublicTenantByEventLink<TBuilder>(this TBuilder builder) where TBuilder : IEndpointConventionBuilder =>
+        builder.WithMetadata(new PublicTenantByEventLinkAttribute());
 }
 
 /// <summary>
 /// Recusa rotas sem tenant resolvido, salvo as marcadas com <see cref="AllowWithoutTenantAttribute"/>: 403 orientando a
-/// escolher uma empresa (<c>POST /auth/switch-tenant</c>) ou, nas rotas públicas por slug, 404 (slug inexistente ou inativo).
+/// escolher uma empresa (<c>POST /auth/switch-tenant</c>) ou, nas rotas públicas por link, 404 (código inexistente ou empresa inativa).
 /// </summary>
 internal sealed class TenantRequiredFilter(ITenantContext tenantContext) : IEndpointFilter
 {
     internal const string Message = "Selecione uma empresa para continuar.";
-    internal const string PublicTenantNotFound = "Página de cadastro não encontrada. Confira o link recebido.";
+    internal const string EventLinkNotFound = "Link de inscrição não encontrado. Confira o endereço recebido.";
+    internal const string SignUpLinkNotFound = "Link de cadastro não encontrado. Peça um link novo à coordenação.";
 
     public ValueTask<object?> InvokeAsync(EndpointFilterInvocationContext context, EndpointFilterDelegate next)
     {
@@ -61,8 +76,10 @@ internal sealed class TenantRequiredFilter(ITenantContext tenantContext) : IEndp
             return next(context);
 
         var metadata = context.HttpContext.GetEndpoint()?.Metadata;
-        if (metadata?.GetMetadata<PublicTenantBySlugAttribute>() is not null)
-            return ValueTask.FromResult<object?>(TypedResults.Problem(detail: PublicTenantNotFound, statusCode: StatusCodes.Status404NotFound));
+        if (metadata?.GetMetadata<PublicTenantBySignUpLinkAttribute>() is not null)
+            return ValueTask.FromResult<object?>(TypedResults.Problem(detail: SignUpLinkNotFound, statusCode: StatusCodes.Status404NotFound));
+        if (metadata?.GetMetadata<PublicTenantByEventLinkAttribute>() is not null)
+            return ValueTask.FromResult<object?>(TypedResults.Problem(detail: EventLinkNotFound, statusCode: StatusCodes.Status404NotFound));
         if (metadata?.GetMetadata<AllowWithoutTenantAttribute>() is null)
             return ValueTask.FromResult<object?>(TypedResults.Problem(detail: Message, statusCode: StatusCodes.Status403Forbidden));
         return next(context);
@@ -93,15 +110,18 @@ internal static class TenancyExtensions
     /// Define o contexto de cada requisição depois da autenticação. Com usuário autenticado, lê a claim de tenant do token e
     /// **confere no banco** a cada requisição: usuário ativo, vínculo ativo e tenant ativo (papel e administrador da plataforma
     /// também vêm do banco). Vínculo removido perde acesso na requisição seguinte, sem esperar o token expirar.
-    /// Rotas públicas marcadas com <see cref="PublicTenantBySlugAttribute"/> usam o tenant ativo do slug da rota, mesmo com token.
+    /// Rotas públicas marcadas com <see cref="PublicTenantBySignUpLinkAttribute"/> ou <see cref="PublicTenantByEventLinkAttribute"/> usam o
+    /// tenant ativo do código do link, mesmo com token.
     /// O <c>TenantId</c> resolvido entra no contexto dos logs.
     /// </summary>
     internal static IApplicationBuilder UseTenantResolution(this IApplicationBuilder app) =>
         app.Use(async (context, next) =>
         {
             var tenantContext = context.RequestServices.GetRequiredService<TenantContext>();
-            if (context.GetEndpoint()?.Metadata.GetMetadata<PublicTenantBySlugAttribute>() is not null)
-                tenantContext.Set(await FindActiveTenantBySlugAsync(context), role: null);
+            if (context.GetEndpoint()?.Metadata.GetMetadata<PublicTenantBySignUpLinkAttribute>() is not null)
+                tenantContext.Set(await FindActiveTenantBySignUpLinkAsync(context), role: null);
+            else if (context.GetEndpoint()?.Metadata.GetMetadata<PublicTenantByEventLinkAttribute>() is not null)
+                tenantContext.Set(await FindActiveTenantByEventLinkAsync(context), role: null);
             else if (ReadUserId(context.User) is { } userId)
                 await ResolveAuthenticatedAsync(context, tenantContext, userId);
             else
@@ -127,18 +147,35 @@ internal static class TenancyExtensions
         TenantRole? role = null;
         var requested = ReadTenantId(context.User);
         if (requested is { } tenantId)
-            role = await context.RequestServices.GetRequiredService<TenantAccess>().FindRoleAsync(userId, tenantId, context.RequestAborted);
+            role = await context.RequestServices.GetRequiredService<TenantAccess>().FindRoleAsync(userId, tenantId, isPlatformAdmin.Value, context.RequestAborted);
         tenantContext.Set(role is null ? null : requested, role, isPlatformAdmin.Value);
     }
 
-    private static async Task<Guid?> FindActiveTenantBySlugAsync(HttpContext context)
+    /// <summary>Única leitura de link de cadastro fora do filtro de tenant: só o código, para descobrir a empresa dele.</summary>
+    private static async Task<Guid?> FindActiveTenantBySignUpLinkAsync(HttpContext context)
     {
-        if (context.GetRouteValue(PublicTenantBySlugAttribute.RouteParameter) is not string slug || slug.Length > Domain.Tenants.Tenant.SlugMaxLength)
+        if (context.GetRouteValue(PublicTenantBySignUpLinkAttribute.RouteParameter) is not string { Length: Domain.Collaborators.SignUpLink.CodeLength } code)
             return null;
-        var normalized = slug.Trim().ToLowerInvariant();
-        return await context.RequestServices.GetRequiredService<AppDbContext>().Tenants.AsNoTracking()
-            .Where(tenant => tenant.Slug == normalized && tenant.IsActive)
-            .Select(tenant => (Guid?)tenant.Id)
+        var dbContext = context.RequestServices.GetRequiredService<AppDbContext>();
+        return await (
+                from link in dbContext.SignUpLinks.AsNoTracking().IgnoreQueryFilters([AppDbContext.TenantFilter])
+                join tenant in dbContext.Tenants.AsNoTracking() on link.TenantId equals tenant.Id
+                where link.Code == code && tenant.IsActive
+                select (Guid?)tenant.Id)
+            .SingleOrDefaultAsync(context.RequestAborted);
+    }
+
+    /// <summary>Única leitura de evento fora do filtro de tenant: só o código do link, para descobrir a empresa dele.</summary>
+    private static async Task<Guid?> FindActiveTenantByEventLinkAsync(HttpContext context)
+    {
+        if (context.GetRouteValue(PublicTenantByEventLinkAttribute.RouteParameter) is not string { Length: Domain.Events.Event.RegistrationCodeLength } code)
+            return null;
+        var dbContext = context.RequestServices.GetRequiredService<AppDbContext>();
+        return await (
+                from entity in dbContext.Events.AsNoTracking().IgnoreQueryFilters([AppDbContext.TenantFilter])
+                join tenant in dbContext.Tenants.AsNoTracking() on entity.TenantId equals tenant.Id
+                where entity.RegistrationCode == code && tenant.IsActive
+                select (Guid?)tenant.Id)
             .SingleOrDefaultAsync(context.RequestAborted);
     }
 

@@ -6,6 +6,7 @@ using GestaoColaboradores.Api.Domain.Events;
 using GestaoColaboradores.Api.Domain.People;
 using GestaoColaboradores.Api.Domain.Roles;
 using GestaoColaboradores.Api.Domain.Tenants;
+using GestaoColaboradores.Api.Domain.Tutorials;
 using GestaoColaboradores.Api.Infrastructure.Persistence;
 using GestaoColaboradores.Api.Infrastructure.Tenancy;
 using Microsoft.EntityFrameworkCore;
@@ -23,7 +24,7 @@ public sealed class TenancyTests(ApiFixture fixture)
     private static readonly string[] GlobalEntities =
     [
         "AppUser", "IdentityUserClaim`1", "IdentityUserLogin`1", "IdentityUserToken`1",
-        nameof(Tenant), nameof(Collaborator),
+        nameof(Tenant), nameof(Collaborator), nameof(UserTutorial),
     ];
 
     [Fact]
@@ -113,9 +114,10 @@ public sealed class TenancyTests(ApiFixture fixture)
         using var anonymous = fixture.CreateAnonymousClient();
 
         var before = await admin.GetFromJsonAsync<JsonElement>($"/api/v1/collaborators?search={cpf}");
-        var linked = await anonymous.PostAsJsonAsync("/api/v1/public/coordenacao-yuri/collaborators/sign-up", SignUpBody(cpf, "Nome Diferente Enviado Aqui", role.Id()));
-        var brandNew = await anonymous.PostAsJsonAsync("/api/v1/public/coordenacao-yuri/collaborators/sign-up", SignUpBody(TestData.NewCpf(), "Pessoa Nova", role.Id()));
-        var repeated = await anonymous.PostAsJsonAsync("/api/v1/public/coordenacao-yuri/collaborators/sign-up", SignUpBody(cpf, "Outra Tentativa", role.Id()));
+        var signUpPath = await TestData.SignUpPathAsync(admin);
+        var linked = await anonymous.PostAsJsonAsync(signUpPath, SignUpBody(cpf, "Nome Diferente Enviado Aqui", role.Id()));
+        var brandNew = await anonymous.PostAsJsonAsync(signUpPath, SignUpBody(TestData.NewCpf(), "Pessoa Nova", role.Id()));
+        var repeated = await anonymous.PostAsJsonAsync(signUpPath, SignUpBody(cpf, "Outra Tentativa", role.Id()));
         var after = await admin.GetFromJsonAsync<JsonElement>($"/api/v1/collaborators?search={cpf}");
 
         Assert.Empty(before.GetProperty("items").EnumerateArray());

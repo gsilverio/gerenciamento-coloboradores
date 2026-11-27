@@ -1,6 +1,7 @@
 using GestaoColaboradores.Api.Domain.Collaborators;
 using GestaoColaboradores.Api.Domain.Events;
 using GestaoColaboradores.Api.Domain.Tenants;
+using GestaoColaboradores.Api.Domain.Tutorials;
 using Npgsql.NameTranslation;
 using Npgsql.EntityFrameworkCore.PostgreSQL.Infrastructure;
 
@@ -20,6 +21,9 @@ internal static class PostgresEnums
         npgsql.MapEnum<AttendanceStatus>("attendance_status", nameTranslator: SnakeCase);
         npgsql.MapEnum<TenantRole>("tenant_role", nameTranslator: SnakeCase);
         npgsql.MapEnum<CollaboratorLinkSource>("collaborator_link_source", nameTranslator: SnakeCase);
+        npgsql.MapEnum<RoomHistoryAction>("room_history_action", nameTranslator: SnakeCase);
+        npgsql.MapEnum<RoomServiceType>("room_service_type", nameTranslator: SnakeCase);
+        npgsql.MapEnum<Tutorial>("tutorial", nameTranslator: SnakeCase);
     }
 
     /// <summary>Converte o nome do membro C# (<c>Present</c>) no rótulo gravado (<c>present</c>).</summary>

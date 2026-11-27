@@ -24,6 +24,7 @@ public sealed class PlatformManagementTests(ApiFixture fixture)
         using var platform = fixture.CreatePlatformAdminClient();
         using var anonymous = fixture.CreateAnonymousClient();
         var listed = await FindTenantAsync(platform, slug);
+        var code = await fixture.IssueSignUpLinkAsync(tenantId);
 
         var renamed = await platform.PutAsJsonAsync($"/api/v1/platform/tenants/{tenantId}",
             new { name = "Empresa Renomeada", isActive = false, expectedVersion = listed.Id("version") });
@@ -31,10 +32,10 @@ public sealed class PlatformManagementTests(ApiFixture fixture)
         var stale = await platform.PutAsJsonAsync($"/api/v1/platform/tenants/{tenantId}",
             new { name = "Outro Nome", isActive = true, expectedVersion = listed.Id("version") });
         var business = await SendAsync(ownerClient, HttpMethod.Get, "/api/v1/events", ownerToken);
-        var publicPage = await anonymous.GetAsync($"/api/v1/public/{slug}");
+        var publicPage = await anonymous.GetAsync($"/api/v1/sign-up-links/{code}");
         var reactivated = await platform.PutAsJsonAsync($"/api/v1/platform/tenants/{tenantId}",
             new { name = "Empresa Renomeada", isActive = true, expectedVersion = renamedBody.Id("version") });
-        var publicAgain = await anonymous.GetFromJsonAsync<JsonElement>($"/api/v1/public/{slug}");
+        var publicAgain = await anonymous.GetFromJsonAsync<JsonElement>($"/api/v1/sign-up-links/{code}");
         var byTenantUser = await SendAsync(ownerClient, HttpMethod.Put, $"/api/v1/platform/tenants/{tenantId}", ownerToken,
             new { name = "Invasão", isActive = true, expectedVersion = renamedBody.Id("version") });
 
@@ -46,7 +47,7 @@ public sealed class PlatformManagementTests(ApiFixture fixture)
         Assert.Equal(HttpStatusCode.Forbidden, business.StatusCode);
         Assert.Equal(HttpStatusCode.NotFound, publicPage.StatusCode);
         Assert.Equal(HttpStatusCode.OK, reactivated.StatusCode);
-        Assert.Equal("Empresa Renomeada", publicAgain.GetProperty("name").GetString());
+        Assert.Equal("Empresa Renomeada", publicAgain.GetProperty("tenantName").GetString());
         Assert.Equal(HttpStatusCode.Forbidden, byTenantUser.StatusCode);
     }
 

@@ -1,10 +1,10 @@
 import { useState } from 'react'
 import type { ColumnDef, RowData, TableMeta } from '@tanstack/react-table'
-import { MoreHorizontal, Pencil, Plus, UserPlus } from 'lucide-react'
+import { Pencil, Plus, UserPlus } from 'lucide-react'
 import { DataGridColumnHeader } from '../../../components/data-grid/data-grid-column-header'
+import { PageHeader } from '../../../components/ListPage'
 import { PagedDataGrid } from '../../../components/PagedDataGrid'
 import { Button } from '../../../components/ui/button'
-import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '../../../components/ui/dropdown-menu'
 import { useDebouncedValue } from '../../../hooks/useDebouncedValue'
 import { usePagedRemote } from '../../../hooks/useRemote'
 import { tenantRoles } from '../../auth/roles'
@@ -32,16 +32,15 @@ export function PlatformTenantsPage() {
 
   return (
     <div className="flex flex-col gap-4">
-      <header className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h1 className="text-xl font-semibold">Plataforma</h1>
-          <p className="text-sm text-muted-foreground">Os dados de cada empresa ficam visíveis só para quem tem acesso a ela.</p>
-        </div>
-        <Button type="button" variant="primary" onClick={() => setCreating(true)}>
-          <Plus /> Nova empresa
-        </Button>
-      </header>
-      <PlatformTabs />
+      <PageHeader
+        title="Plataforma"
+        description="Os dados de cada empresa ficam visíveis só para quem tem acesso a ela."
+        refreshing={tenants.status === 'loading'}
+        onRefresh={tenants.reload}
+      />
+      <div data-tour="platform-tabs">
+        <PlatformTabs />
+      </div>
 
       <PagedDataGrid
         storageKey="gestao-colaboradores:platform-tenants-grid-columns"
@@ -57,6 +56,12 @@ export function PlatformTenantsPage() {
         onPageChange={tenants.setPage}
         onPageSizeChange={tenants.setPageSize}
         onReload={tenants.reload}
+        hideReload
+        actions={
+          <Button data-tour="new-tenant" type="button" variant="primary" size="md" onClick={() => setCreating(true)}>
+            <Plus /> Nova empresa
+          </Button>
+        }
         search={{ value: search, onChange: setSearch, placeholder: 'Buscar pelo identificador' }}
         rowClassName={(tenant) => (tenant.isActive ? undefined : 'text-muted-foreground')}
         emptyMessage={search ? 'Nenhuma empresa encontrada.' : 'Nenhuma empresa cadastrada. Use "Nova empresa".'}
@@ -129,40 +134,43 @@ const tenantColumns: ColumnDef<PlatformTenant>[] = [
   },
   {
     id: 'actions',
-    header: () => <span className="sr-only">Ações</span>,
+    header: () => <span className="sr-only">Opções</span>,
     enableHiding: false,
     enablePinning: false,
     enableResizing: false,
-    size: 56,
-    meta: { cellClassName: 'text-center' },
+    size: 96,
+    meta: { headerTitle: 'Opções', cellClassName: 'text-center' },
     cell: ({ row, table }) => {
       const ctx = table.options.meta?.platformTenants
       if (!ctx) return null
       const tenant = row.original
       return (
-        <DropdownMenu>
-          <DropdownMenuTrigger asChild>
-            <Button
-              type="button"
-              variant="ghost"
-              mode="icon"
-              size="icon"
-              className="size-9 text-muted-foreground"
-              aria-label={`Ações de ${tenant.name}`}
-              onKeyDown={(event) => event.stopPropagation()}
-            >
-              <MoreHorizontal />
-            </Button>
-          </DropdownMenuTrigger>
-          <DropdownMenuContent align="end" className="w-52">
-            <DropdownMenuItem className="min-h-10 cursor-pointer gap-3" onSelect={() => ctx.edit(tenant)}>
-              <Pencil aria-hidden="true" className="text-muted-foreground" /> Editar empresa
-            </DropdownMenuItem>
-            <DropdownMenuItem className="min-h-10 cursor-pointer gap-3" onSelect={() => ctx.addMember(tenant)}>
-              <UserPlus aria-hidden="true" className="text-muted-foreground" /> Incluir usuário
-            </DropdownMenuItem>
-          </DropdownMenuContent>
-        </DropdownMenu>
+        <span className="inline-flex items-center gap-1" onKeyDown={(event) => event.stopPropagation()}>
+          <Button
+            type="button"
+            variant="ghost"
+            mode="icon"
+            size="icon"
+            className="size-9 text-muted-foreground hover:bg-primary/10 hover:text-primary"
+            aria-label={`Editar empresa ${tenant.name}`}
+            title="Editar empresa"
+            onClick={() => ctx.edit(tenant)}
+          >
+            <Pencil />
+          </Button>
+          <Button
+            type="button"
+            variant="ghost"
+            mode="icon"
+            size="icon"
+            className="size-9 text-muted-foreground hover:bg-primary/10 hover:text-primary"
+            aria-label={`Incluir usuário em ${tenant.name}`}
+            title="Incluir usuário"
+            onClick={() => ctx.addMember(tenant)}
+          >
+            <UserPlus />
+          </Button>
+        </span>
       )
     },
   },

@@ -50,8 +50,13 @@ public sealed class AddStaffFromCollaboratorsCommandHandler(AppDbContext dbConte
                 from link in dbContext.TenantCollaborators.AsNoTracking()
                 join c in dbContext.Collaborators.AsNoTracking() on link.CollaboratorId equals c.Id
                 where ids.Contains(c.Id)
-                select new { c.Id, c.FullName, c.Cpf, link.PreferredRoleId })
+                select new { Id = (Guid?)c.Id, c.FullName, c.Cpf, link.PreferredRoleId })
             .ToListAsync(cancellationToken);
+        // Cadastro pendente (importado) também pode ser vinculado: a alocação fica sem referência até a pessoa concluir o cadastro.
+        collaborators.AddRange(await dbContext.PendingCollaborators.AsNoTracking()
+            .Where(p => ids.Contains(p.Id))
+            .Select(p => new { Id = (Guid?)null, p.FullName, p.Cpf, PreferredRoleId = (Guid?)null })
+            .ToListAsync(cancellationToken));
         if (collaborators.Count != ids.Count)
             return Result<AddStaffFromCollaboratorsResponse>.Failure("Colaborador da base não encontrado. Atualize a lista e tente novamente.", 404);
 

@@ -1,6 +1,9 @@
 using GestaoColaboradores.Api.Features.Auth;
 using GestaoColaboradores.Api.Features.Collaborators;
+using GestaoColaboradores.Api.Features.EventPositions;
+using GestaoColaboradores.Api.Features.EventRegistration;
 using GestaoColaboradores.Api.Features.Events;
+using GestaoColaboradores.Api.Features.EventRooms;
 using GestaoColaboradores.Api.Features.EventStaff;
 using GestaoColaboradores.Api.Features.Platform;
 using GestaoColaboradores.Api.Features.Roles;
@@ -28,6 +31,9 @@ internal static class EndpointRouteBuilderExtensions
         v1.MapCollaboratorsEndpoints();
         v1.MapEventsEndpoints();
         v1.MapEventStaffEndpoints();
+        v1.MapEventRoomsEndpoints();
+        v1.MapEventPositionsEndpoints();
+        v1.MapEventRegistrationEndpoints();
         return app;
     }
 }

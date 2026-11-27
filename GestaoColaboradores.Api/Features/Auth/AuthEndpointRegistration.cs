@@ -1,4 +1,5 @@
 using GestaoColaboradores.Api.Features.Auth.ChangePassword;
+using GestaoColaboradores.Api.Features.Auth.CompleteTutorial;
 using GestaoColaboradores.Api.Features.Auth.GetCurrentUser;
 using GestaoColaboradores.Api.Features.Auth.Login;
 using GestaoColaboradores.Api.Features.Auth.Logout;
@@ -16,6 +17,7 @@ public static class AuthEndpointRegistration
             .MapRefreshSessionEndpoints()
             .MapLogoutEndpoints()
             .MapGetCurrentUserEndpoints()
+            .MapCompleteTutorialEndpoints()
             .MapChangePasswordEndpoints()
             .MapSwitchTenantEndpoints();
 }

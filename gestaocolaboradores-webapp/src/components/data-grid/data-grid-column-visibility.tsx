@@ -38,7 +38,7 @@ function DataGridColumnVisibility<TData>({
           .getAllColumns()
           .filter(
             (column) =>
-              typeof column.accessorFn !== "undefined" && column.getCanHide(),
+              Boolean(column.columnDef.meta?.headerTitle) && column.getCanHide(),
           )
           .map((column) => {
             return (

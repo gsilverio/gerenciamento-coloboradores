@@ -1,6 +1,6 @@
 import { http } from '../../../services/http'
 import type { Page } from '../../../types/pagination'
-import type { AttendanceStatus, EventInput, EventSummary, ImportResult, RoleOption, StaffFilters, StaffInput, StaffMember, StaffRoom } from '../types'
+import type { AttendanceStatus, EventInput, EventPositions, EventRoom, EventRoomInput, EventSummary, RoomHistoryEntry, RoleOption, StaffFilters, StaffInput, StaffMember, StaffRoom } from '../types'
 
 export interface PageRequest {
   page: number
@@ -53,6 +53,52 @@ export function listStaffRooms(eventId: string, signal: AbortSignal): Promise<St
   return fetchAllPages<StaffRoom>(`/events/${eventId}/staff/rooms`, signal)
 }
 
+// Salas do evento
+
+/** Todas as salas cadastradas, com vagas e pessoas. */
+export function listEventRooms(eventId: string, signal: AbortSignal): Promise<EventRoom[]> {
+  return fetchAllPages<EventRoom>(`/events/${eventId}/rooms`, signal)
+}
+
+export async function createEventRoom(eventId: string, input: EventRoomInput): Promise<EventRoom> {
+  return (await http.post<EventRoom>(`/events/${eventId}/rooms`, input)).data
+}
+
+export async function updateEventRoom(eventId: string, roomId: string, room: EventRoomInput, expectedVersion: string): Promise<EventRoom> {
+  return (await http.put<EventRoom>(`/events/${eventId}/rooms/${roomId}`, { room, expectedVersion })).data
+}
+
+export async function deleteEventRoom(eventId: string, roomId: string): Promise<void> {
+  await http.delete(`/events/${eventId}/rooms/${roomId}`)
+}
+
+/** Página de salas para a listagem, com busca pelo número. */
+export async function listEventRoomsPage(eventId: string, search: string, pagination: PageRequest, signal: AbortSignal): Promise<Page<EventRoom>> {
+  const params = { ...pagination, search: search.trim() || undefined }
+  return (await http.get<Page<EventRoom>>(`/events/${eventId}/rooms`, { params, signal })).data
+}
+
+/** Histórico da sala, do mais recente ao mais antigo; `count` primeiros registros (até 100). */
+export async function listRoomHistory(eventId: string, roomId: string, count: number, signal: AbortSignal): Promise<Page<RoomHistoryEntry>> {
+  return (await http.get<Page<RoomHistoryEntry>>(`/events/${eventId}/rooms/${roomId}/history`, { params: { page: 1, pageSize: Math.min(count, 100) }, signal })).data
+}
+
+/** Cadastra as salas já digitadas nas pessoas que ainda não existem. */
+export async function createRoomsFromStaff(eventId: string): Promise<number> {
+  return (await http.post<{ created: number }>(`/events/${eventId}/rooms/from-staff`)).data.created
+}
+
+// Vagas sem sala
+
+export async function getEventPositions(eventId: string, signal: AbortSignal): Promise<EventPositions> {
+  return (await http.get<EventPositions>(`/events/${eventId}/positions`, { signal })).data
+}
+
+/** Substitui a lista de vagas sem sala. */
+export async function updateEventPositions(eventId: string, positions: { roleId: string; quantity: number }[], expectedVersion: string): Promise<EventPositions> {
+  return (await http.put<EventPositions>(`/events/${eventId}/positions`, { positions, expectedVersion })).data
+}
+
 // Colaboradores do evento
 
 export async function listStaff(eventId: string, filters: StaffFilters, pagination: PageRequest, signal: AbortSignal): Promise<Page<StaffMember>> {
@@ -63,6 +109,7 @@ export async function listStaff(eventId: string, filters: StaffFilters, paginati
     withoutRole: filters.role.kind === 'none' ? true : undefined,
     room: filters.room.kind === 'room' ? filters.room.room : undefined,
     withoutRoom: filters.room.kind === 'none' ? true : undefined,
+    unregisteredRoom: filters.room.kind === 'unregistered' ? true : undefined,
     attendance: filters.attendance ?? undefined,
     allocated: filters.allocated ?? undefined,
   }
@@ -93,13 +140,6 @@ export async function listAllStaff(eventId: string, filters: StaffFilters, signa
     members.push(...result.items)
     if (!result.hasNextPage) return members
   }
-}
-
-/** Envia planilha .xlsx/.csv (coluna A = nome, B = CPF) para pré-cadastro sem função. */
-export async function importStaff(eventId: string, file: File): Promise<ImportResult> {
-  const form = new FormData()
-  form.append('file', file)
-  return (await http.post<ImportResult>(`/events/${eventId}/staff/import`, form, { timeout: 60_000 })).data
 }
 
 /** Baixa a planilha completa do evento; o nome vem do cabeçalho Content-Disposition. */

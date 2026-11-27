@@ -71,6 +71,8 @@ export function usePagedRemote<T>(
   filterKey: string,
   load: (pagination: { page: number; pageSize: number }, signal: AbortSignal) => Promise<Page<T>>,
   initialPageSize = 25,
+  /** Muda para forçar nova consulta da mesma página, mantendo os dados visíveis (ex.: "Atualizar" da tela). */
+  refreshToken = 0,
 ) {
   const [paging, setPaging] = useState({ filterKey, page: 1, pageSize: initialPageSize })
   if (paging.filterKey !== filterKey) {
@@ -78,7 +80,7 @@ export function usePagedRemote<T>(
   }
   const { page, pageSize } = paging
   // Entre páginas do mesmo filtro, a página anterior continua visível (marcada como carregando) durante a troca.
-  const remote = useRemote(`${filterKey}|${pageSize}|${page}`, (signal) => load({ page, pageSize }, signal), `${filterKey}|${pageSize}`)
+  const remote = useRemote(`${filterKey}|${pageSize}|${page}|${refreshToken}`, (signal) => load({ page, pageSize }, signal), `${filterKey}|${pageSize}`)
 
   return {
     ...remote,

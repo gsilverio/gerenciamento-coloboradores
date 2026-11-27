@@ -43,6 +43,21 @@ public static class TestData
     public static Task<HttpResponseMessage> AddStaffAsync(HttpClient client, Guid eventId, object body) =>
         client.PostAsJsonAsync($"/api/v1/events/{eventId}/staff", body);
 
+    /// <summary>Código do link de cadastro da empresa do cliente: o atual, se ainda vale, ou um gerado agora.</summary>
+    public static async Task<string> SignUpCodeAsync(HttpClient client)
+    {
+        var current = await client.GetFromJsonAsync<JsonElement>("/api/v1/collaborators/sign-up-link");
+        if (current.GetProperty("code").ValueKind == JsonValueKind.String && !current.GetProperty("isExpired").GetBoolean())
+            return current.GetProperty("code").GetString()!;
+        var version = current.GetProperty("version").ValueKind == JsonValueKind.Null ? (Guid?)null : current.Id("version");
+        var issued = await client.PostAsJsonAsync("/api/v1/collaborators/sign-up-link", new { keepCode = false, expectedVersion = version });
+        issued.EnsureSuccessStatusCode();
+        return (await issued.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("code").GetString()!;
+    }
+
+    /// <summary>Endereço do cadastro público ("Trabalhe Conosco") da empresa do cliente.</summary>
+    public static async Task<string> SignUpPathAsync(HttpClient client) => $"/api/v1/sign-up-links/{await SignUpCodeAsync(client)}/collaborators";
+
     /// <summary>Lê o Guid de uma propriedade.</summary>
     public static Guid Id(this JsonElement element, string property = "id") => element.GetProperty(property).GetGuid();
 

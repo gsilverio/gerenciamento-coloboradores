@@ -1,4 +1,4 @@
-import { useRef, useState, type KeyboardEvent, type ReactNode } from 'react'
+import { useId, useRef, useState, type KeyboardEvent, type ReactNode } from 'react'
 import { Popover } from 'radix-ui'
 
 /** Classes estáticas (o Tailwind não detecta classes montadas dinamicamente). */
@@ -17,6 +17,8 @@ interface EditableCellProps {
   placeholder?: string
   /** Exibe até N linhas com quebra e reticências; sem isso, uma linha com reticências. */
   lines?: 2 | 3 | 4
+  /** Sugestões enquanto digita (campo de uma linha); o texto continua livre. */
+  suggestions?: string[]
   /** Texto longo: edição em textarea num painel discreto sob a célula (Ctrl+Enter salva, Esc cancela). */
   multiline?: boolean
   /** Máscara aplicada enquanto digita. */
@@ -34,7 +36,8 @@ interface EditableCellProps {
  * Salvamento otimista: fecha na hora; se a API recusar, reabre com o texto digitado e a mensagem.
  */
 export function EditableCell(props: EditableCellProps) {
-  const { label, value, display, disabled, maxLength, inputMode, placeholder, lines, multiline, mask, validate, onSave } = props
+  const { label, value, display, disabled, maxLength, inputMode, placeholder, lines, multiline, suggestions, mask, validate, onSave } = props
+  const suggestionsId = useId()
   const [editing, setEditing] = useState(false)
   const [draft, setDraft] = useState(value)
   const [error, setError] = useState<string | null>(null)
@@ -207,6 +210,7 @@ export function EditableCell(props: EditableCellProps) {
           inputMode={inputMode}
           placeholder={placeholder}
           autoComplete="off"
+          list={suggestions ? suggestionsId : undefined}
           onChange={(e) => changeDraft(e.target.value)}
           onKeyDown={onInputKeyDown}
           onBlur={() => void commit(true)}
@@ -214,6 +218,13 @@ export function EditableCell(props: EditableCellProps) {
             error ? 'border-danger focus:ring-danger/20' : 'border-primary focus:ring-primary/20'
           }`}
         />
+        {suggestions && (
+          <datalist id={suggestionsId}>
+            {suggestions.map((option) => (
+              <option key={option} value={option} />
+            ))}
+          </datalist>
+        )}
         {error && (
           <p id={errorId} role="alert" className="mt-1 text-xs font-normal text-danger">
             {error}

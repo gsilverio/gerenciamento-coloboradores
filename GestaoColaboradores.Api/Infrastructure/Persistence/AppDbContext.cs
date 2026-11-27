@@ -3,6 +3,7 @@ using GestaoColaboradores.Api.Domain.Collaborators;
 using GestaoColaboradores.Api.Domain.Events;
 using GestaoColaboradores.Api.Domain.Roles;
 using GestaoColaboradores.Api.Domain.Tenants;
+using GestaoColaboradores.Api.Domain.Tutorials;
 using GestaoColaboradores.Api.Infrastructure.Identity;
 using GestaoColaboradores.Api.Infrastructure.Tenancy;
 using Microsoft.AspNetCore.Identity.EntityFrameworkCore;
@@ -34,6 +35,18 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options, ITenant
     /// <summary>Eventos (por tenant).</summary>
     public DbSet<Event> Events => Set<Event>();
 
+    /// <summary>Salas dos eventos (por tenant).</summary>
+    public DbSet<EventRoom> EventRooms => Set<EventRoom>();
+
+    /// <summary>Histórico das salas (por tenant), só inclusão.</summary>
+    public DbSet<EventRoomHistoryEntry> EventRoomHistory => Set<EventRoomHistoryEntry>();
+
+    /// <summary>Vagas por função das salas (por tenant); alteradas só pela sala.</summary>
+    public DbSet<EventRoomPosition> EventRoomPositions => Set<EventRoomPosition>();
+
+    /// <summary>Vagas dos eventos fora de salas (por tenant).</summary>
+    public DbSet<EventPosition> EventPositions => Set<EventPosition>();
+
     /// <summary>Colaboradores alocados nos eventos (por tenant).</summary>
     public DbSet<EventStaffMember> EventStaffMembers => Set<EventStaffMember>();
 
@@ -45,6 +58,15 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options, ITenant
 
     /// <summary>Vínculos das pessoas da base com os tenants (por tenant).</summary>
     public DbSet<TenantCollaborator> TenantCollaborators => Set<TenantCollaborator>();
+
+    /// <summary>Cadastros pendentes importados (por tenant).</summary>
+    public DbSet<PendingCollaborator> PendingCollaborators => Set<PendingCollaborator>();
+
+    /// <summary>Link do cadastro público na base (um por tenant).</summary>
+    public DbSet<SignUpLink> SignUpLinks => Set<SignUpLink>();
+
+    /// <summary>Tutoriais já vistos por usuário (global, como o usuário; sem filtro de tenant).</summary>
+    public DbSet<UserTutorial> UserTutorials => Set<UserTutorial>();
 
     // Lido a cada consulta pelo filtro global (o EF parametriza membros do contexto).
     private Guid CurrentTenantId => tenantContext.TenantId ?? Guid.Empty;

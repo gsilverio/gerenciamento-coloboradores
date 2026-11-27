@@ -15,7 +15,7 @@ public static class ListCollaboratorsEndpoints
             .WithName("ListCollaborators")
             .WithTags("Base de colaboradores")
             .WithSummary("Listar base de colaboradores")
-            .WithDescription("Lista paginada em ordem alfabética, com busca por nome ou CPF e filtros por função de interesse, cidade e UF. " +
+            .WithDescription("Lista paginada em ordem alfabética, com busca por nome ou CPF e filtros por função de interesse, cidade, UF, favoritos e cadastros pendentes. " +
                              "notInEventId remove quem já está alocado no evento (mesmo CPF).")
             .Produces<Page<CollaboratorResponse>>();
         return v1;

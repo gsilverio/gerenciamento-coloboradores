@@ -1,6 +1,6 @@
 import { type ReactNode, useCallback, useEffect, useRef, useState } from "react";
 import { type Table } from "@tanstack/react-table";
-import { ChevronDown, ChevronUp } from "lucide-react";
+import { ChevronDown, ChevronUp, RotateCcw } from "lucide-react";
 
 import {
   DropdownMenu,
@@ -8,6 +8,7 @@ import {
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuLabel,
+  DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "../ui/dropdown-menu";
 
@@ -15,12 +16,15 @@ interface DataGridColumnVisibilityProps<TData> {
   table: Table<TData>;
   trigger: ReactNode;
   onReset?: () => void;
+  /** Há largura, ordem, visibilidade ou fixação diferentes do padrão. */
+  canReset?: boolean;
 }
 
 function DataGridColumnVisibility<TData>({
   table,
   trigger,
   onReset,
+  canReset = true,
 }: DataGridColumnVisibilityProps<TData>) {
   const [open, setOpen] = useState(false);
   const [canScrollUp, setCanScrollUp] = useState(false);
@@ -32,7 +36,7 @@ function DataGridColumnVisibility<TData>({
     .getAllLeafColumns()
     .filter(
       (column) =>
-        typeof column.accessorFn !== "undefined" && column.getCanHide(),
+        Boolean(column.columnDef.meta?.headerTitle) && column.getCanHide(),
     );
 
   const visibleHideableCount = hideableColumns.filter((column) =>
@@ -214,27 +218,39 @@ function DataGridColumnVisibility<TData>({
         )}
 
         {onReset && (
-          <DropdownMenuItem
-            className="
-              mt-1
-              min-h-9
-              justify-center
-              rounded-sm
-              text-sm
-              font-medium
-              text-primary
-              hover:bg-[#e3e3e3]
-              focus:bg-[#e3e3e3]
-            "
-            onSelect={(event) => {
-              event.preventDefault();
-              onReset();
+          <>
+            <DropdownMenuSeparator />
+            <DropdownMenuItem
+              disabled={!canReset}
+              className="
+                min-h-9
+                gap-2
+                rounded-sm
+                text-sm
+                font-medium
+                text-primary
+                hover:bg-[#e3e3e3]
+                focus:bg-[#e3e3e3]
+                data-[disabled]:text-muted-foreground
+              "
+              onSelect={(event) => {
+                event.preventDefault();
+                onReset();
 
-              window.requestAnimationFrame(updateScrollIndicators);
-            }}
-          >
-            Restaurar padrão
-          </DropdownMenuItem>
+                window.requestAnimationFrame(updateScrollIndicators);
+              }}
+            >
+              <RotateCcw className="size-4" aria-hidden="true" />
+              <span className="flex flex-col">
+                Restaurar padrão
+                <span className="text-xs font-normal text-muted-foreground">
+                  {canReset
+                    ? "Largura, ordem e colunas visíveis"
+                    : "As colunas já estão no padrão"}
+                </span>
+              </span>
+            </DropdownMenuItem>
+          </>
         )}
       </DropdownMenuContent>
     </DropdownMenu>

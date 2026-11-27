@@ -63,6 +63,8 @@ internal sealed class TenantCollaboratorConfiguration : IEntityTypeConfiguration
         builder.HasOne<Collaborator>().WithMany().HasForeignKey(x => x.CollaboratorId).OnDelete(DeleteBehavior.Restrict);
         // Função de interesse é só preferência: excluir a função do catálogo apenas limpa a preferência.
         builder.HasOne<StaffRole>().WithMany().HasForeignKey(x => x.PreferredRoleId).OnDelete(DeleteBehavior.SetNull);
+        builder.HasOne<StaffRole>().WithMany().HasForeignKey(x => x.SecondRoleId).OnDelete(DeleteBehavior.SetNull);
+        builder.HasOne<StaffRole>().WithMany().HasForeignKey(x => x.ThirdRoleId).OnDelete(DeleteBehavior.SetNull);
         builder.HasIndex(x => new { x.TenantId, x.CollaboratorId }).IsUnique();
         builder.HasIndex(x => new { x.TenantId, x.PreferredRoleId });
         builder.HasIndex(x => x.CollaboratorId);

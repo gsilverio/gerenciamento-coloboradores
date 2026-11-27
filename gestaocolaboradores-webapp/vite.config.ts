@@ -4,7 +4,8 @@ import { defineConfig, loadEnv, type Plugin } from 'vite'
 
 /**
  * Content-Security-Policy do build de produção (contenção de XSS): só scripts do próprio site, sem eval,
- * sem plugins e conexões apenas com a própria origem (mais a API, se estiver em outra origem).
+ * sem plugins e conexões apenas com a própria origem, a consulta de CEP (ViaCEP) e a API, se estiver em outra origem.
+ * Manter igual à política de `SecurityExtensions.cs`.
  * Estilos inline são permitidos porque o Radix injeta estilos de bloqueio de rolagem nos diálogos.
  * Fica fora do `vite dev`, que depende de scripts inline. `frame-ancestors` exige cabeçalho HTTP de quem servir o build.
  */
@@ -16,7 +17,7 @@ function contentSecurityPolicy(apiBaseUrl: string | undefined): Plugin {
     "style-src 'self' 'unsafe-inline'",
     "img-src 'self' data:",
     "font-src 'self'",
-    `connect-src 'self'${apiOrigin ? ` ${apiOrigin}` : ''}`,
+    `connect-src 'self' https://viacep.com.br${apiOrigin ? ` ${apiOrigin}` : ''}`,
     "object-src 'none'",
     "base-uri 'self'",
     "form-action 'self'",

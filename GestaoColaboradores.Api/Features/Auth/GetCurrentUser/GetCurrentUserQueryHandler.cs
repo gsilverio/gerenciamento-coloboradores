@@ -2,8 +2,10 @@ using System.Security.Claims;
 using GestaoColaboradores.Api.Common.Results;
 using GestaoColaboradores.Api.Features.Auth.Shared;
 using GestaoColaboradores.Api.Infrastructure.Identity;
+using GestaoColaboradores.Api.Infrastructure.Persistence;
 using GestaoColaboradores.Api.Infrastructure.Tenancy;
 using Microsoft.AspNetCore.Identity;
+using Microsoft.EntityFrameworkCore;
 
 namespace GestaoColaboradores.Api.Features.Auth.GetCurrentUser;
 
@@ -22,6 +24,7 @@ public sealed record UserTenantResponse(Guid Id, string Name, string Slug, strin
 /// <param name="IsPlatformAdmin">Administrador da plataforma.</param>
 /// <param name="ActiveTenant">Tenant ativo da sessão; <c>null</c> quando é preciso escolher um.</param>
 /// <param name="Tenants">Tenants que o usuário acessa (vínculo e tenant ativos).</param>
+/// <param name="CompletedTutorials">Tutoriais já concluídos ou dispensados, que não abrem mais sozinhos.</param>
 public sealed record CurrentUserResponse(
     Guid Id,
     string Email,
@@ -29,10 +32,12 @@ public sealed record CurrentUserResponse(
     bool MustChangePassword,
     bool IsPlatformAdmin,
     UserTenantResponse? ActiveTenant,
-    IReadOnlyList<UserTenantResponse> Tenants);
+    IReadOnlyList<UserTenantResponse> Tenants,
+    IReadOnlyList<string> CompletedTutorials);
 
 /// <summary>Consulta o usuário autenticado, o tenant ativo e os tenants que ele acessa.</summary>
-public sealed class GetCurrentUserQueryHandler(UserManager<AppUser> userManager, TenantAccess tenantAccess, ITenantContext tenantContext)
+public sealed class GetCurrentUserQueryHandler(
+    UserManager<AppUser> userManager, AppDbContext dbContext, TenantAccess tenantAccess, ITenantContext tenantContext)
 {
     /// <summary>Devolve o usuário ou 401 se ele não existir mais ou estiver inativo.</summary>
     public async Task<Result<CurrentUserResponse>> HandleAsync(ClaimsPrincipal principal, CancellationToken cancellationToken)
@@ -46,7 +51,13 @@ public sealed class GetCurrentUserQueryHandler(UserManager<AppUser> userManager,
             .Select(tenant => new UserTenantResponse(tenant.Id, tenant.Name, tenant.Slug, tenant.Role.ToString()))
             .ToList();
         var active = tenants.SingleOrDefault(tenant => tenant.Id == tenantContext.TenantId);
+        var tutorials = await dbContext.UserTutorials.AsNoTracking()
+            .Where(seen => seen.UserId == user.Id)
+            .OrderBy(seen => seen.Tutorial)
+            .Select(seen => seen.Tutorial)
+            .ToListAsync(cancellationToken);
         return Result<CurrentUserResponse>.Success(new CurrentUserResponse(
-            user.Id, user.Email ?? string.Empty, user.DisplayName, user.MustChangePassword, user.IsPlatformAdmin, active, tenants));
+            user.Id, user.Email ?? string.Empty, user.DisplayName, user.MustChangePassword, user.IsPlatformAdmin, active, tenants,
+            tutorials.Select(tutorial => tutorial.ToString()).ToList()));
     }
 }

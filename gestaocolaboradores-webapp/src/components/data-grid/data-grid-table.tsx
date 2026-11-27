@@ -182,6 +182,28 @@ function DataGridTableHeadRowCell<TData>({
   );
 }
 
+/** Menor largura do cabeçalho com o título em uma linha (fonte, caixa e espaçamento reais do <th>). */
+function headerMinWidth(th: HTMLTableCellElement) {
+  const fallback = 64;
+  const walker = document.createTreeWalker(th, NodeFilter.SHOW_TEXT, {
+    acceptNode: (node) => (node.textContent?.trim() ? NodeFilter.FILTER_ACCEPT : NodeFilter.FILTER_REJECT),
+  });
+  const textNode = walker.nextNode();
+  const host = textNode?.parentElement;
+  if (!textNode || !host) return fallback;
+
+  const probe = document.createElement("span");
+  probe.textContent = textNode.textContent?.trim() ?? "";
+  probe.style.cssText = "position:absolute;visibility:hidden;white-space:nowrap;pointer-events:none";
+  host.appendChild(probe);
+  const textWidth = probe.getBoundingClientRect().width;
+  probe.remove();
+
+  const style = window.getComputedStyle(th);
+  const padding = parseFloat(style.paddingLeft) + parseFloat(style.paddingRight);
+  return Math.max(fallback, Math.ceil(textWidth + padding + 8));
+}
+
 function DataGridTableHeadRowCellResize<TData>({
   header,
 }: {
@@ -206,8 +228,10 @@ function DataGridTableHeadRowCellResize<TData>({
     const startX = "touches" in event ? (event.touches[0]?.clientX ?? 0) : event.clientX;
     const startWidth = th.getBoundingClientRect().width;
     const startTableWidth = tableElement.getBoundingClientRect().width;
-    const minSize = column.columnDef.minSize ?? 40;
-    const maxSize = column.columnDef.maxSize ?? 1000;
+    // O TanStack sempre preenche minSize (20px) e maxSize; o mínimo real é o título inteiro em uma linha,
+    // sem passar da largura padrão da coluna (colunas de ícone continuam estreitas).
+    const minSize = Math.max(column.columnDef.minSize ?? 0, Math.min(headerMinWidth(th), column.columnDef.size ?? 150));
+    const maxSize = Math.max(minSize, Math.min(column.columnDef.maxSize ?? 600, 1000));
     let width = startWidth;
 
     const onMove = (e: MouseEvent | TouchEvent) => {
@@ -222,6 +246,8 @@ function DataGridTableHeadRowCellResize<TData>({
       document.removeEventListener("touchend", onEnd);
       document.body.style.removeProperty("cursor");
       document.body.style.removeProperty("user-select");
+      // Clique sem arraste (inclusive o primeiro do duplo clique) não grava largura personalizada.
+      if (Math.round(width) === Math.round(startWidth)) return;
       table.setColumnSizing((old) => ({ ...old, [column.id]: Math.round(width) }));
     };
 
@@ -238,6 +264,7 @@ function DataGridTableHeadRowCellResize<TData>({
       role="separator"
       aria-orientation="vertical"
       aria-label={`Redimensionar coluna ${column.columnDef.meta?.headerTitle ?? column.id}`}
+      title="Arraste para ajustar a largura. Duplo clique volta ao tamanho padrão."
       onDoubleClick={() => column.resetSize()}
       onMouseDown={startResize}
       onTouchStart={startResize}

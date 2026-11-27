@@ -26,7 +26,7 @@ interface EditMemberDialogProps {
 export function EditMemberDialog({ member, onClose, ...props }: EditMemberDialogProps) {
   return (
     <Dialog open={member !== undefined} onOpenChange={(open) => !open && onClose()}>
-      <DialogContent className="max-w-lg">{member && <EditMemberForm key={member.id} member={member} onClose={onClose} {...props} />}</DialogContent>
+      <DialogContent >{member && <EditMemberForm key={member.id} member={member} onClose={onClose} {...props} />}</DialogContent>
     </Dialog>
   )
 }

@@ -41,7 +41,7 @@ export function ConfirmDialog({ open, title, description, confirmLabel, onOpenCh
 
   return (
     <Dialog open={open} onOpenChange={close}>
-      <DialogContent className="max-w-md">
+      <DialogContent size="sm" >
         <DialogHeader>
           <DialogTitle>{title}</DialogTitle>
           <DialogDescription>{description}</DialogDescription>

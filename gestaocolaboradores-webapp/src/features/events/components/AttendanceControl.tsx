@@ -53,9 +53,10 @@ export function AttendanceControl({ name, value, busy, onChange }: AttendanceCon
         <SelectTrigger
           size="sm"
           aria-label={`Presença de ${name}: ${current.label}`}
-          className={`h-8 w-full min-w-0 max-w-40 gap-1 rounded-full border px-2.5 text-xs font-medium shadow-none ${current.trigger}`}
+          className={`h-8 w-full min-w-0 max-w-40 gap-1 rounded-full border ps-5 pe-2.5 text-xs font-medium shadow-none ${current.trigger}`}
         >
-          <div className="flex min-w-0 items-center gap-1.5">
+          {/* Conteúdo centralizado; o recuo à esquerda do campo compensa a seta. */}
+          <div className="flex min-w-0 flex-1 items-center justify-center gap-1.5">
             <Icon aria-hidden="true" className="size-4 shrink-0" />
             <span className="truncate">{current.label}</span>
           </div>

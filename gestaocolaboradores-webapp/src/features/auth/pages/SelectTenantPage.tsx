@@ -72,7 +72,7 @@ export function SelectTenantPage() {
                     <span className="min-w-0 flex-1">
                       <span className="block truncate text-sm font-semibold text-ink">{tenant.name}</span>
                       <span className="block text-xs text-muted-foreground">
-                        {tenantRoleLabels[tenant.role]}
+                        {user.isPlatformAdmin ? 'Acesso da plataforma' : tenantRoleLabels[tenant.role]}
                         {active && ' · empresa atual'}
                       </span>
                     </span>

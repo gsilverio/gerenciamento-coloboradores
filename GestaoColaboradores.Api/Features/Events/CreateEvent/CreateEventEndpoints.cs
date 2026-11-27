@@ -14,7 +14,7 @@ public static class CreateEventEndpoints
             .WithName("CreateEvent")
             .WithTags("Eventos")
             .WithSummary("Cadastrar evento")
-            .WithDescription("Cadastra um evento (nome, data e local). Os colaboradores são alocados depois.")
+            .WithDescription("Cadastra um evento (nome, data e local) e, opcionalmente, suas salas. Os colaboradores são alocados depois.")
             .Produces<EventResponse>(StatusCodes.Status201Created)
             .ProducesProblem(StatusCodes.Status400BadRequest);
         return v1;

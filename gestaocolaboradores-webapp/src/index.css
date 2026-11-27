@@ -60,6 +60,11 @@
 }
 
 @layer base {
+  /* Campos com sugestões (datalist, ex.: sala) são texto livre: sem a seta de lista que o Chrome desenha. */
+  input[list]::-webkit-calendar-picker-indicator {
+    display: none !important;
+  }
+
   /*
    * Cor padrão de borda (Tailwind 4 usa currentColor). Equivale ao cinza claro que o EasyDFe obtém do Tailwind 3,
    * usado pelas divisórias do DataGrid (border-e/border-b sem cor explícita).
@@ -74,6 +79,8 @@
 
   html {
     @apply bg-canvas text-ink antialiased;
+    /* Reserva a barra de rolagem: a página não "pula" para o lado ao trocar entre abas curtas e longas. */
+    scrollbar-gutter: stable;
   }
 
   :focus-visible {
@@ -84,19 +91,102 @@
 /* Estrutura do Dialog (Metronic). */
 @layer components {
   .modal-header {
-    @apply flex flex-col gap-1 border-b border-line px-5 pe-14;
+    @apply flex flex-col gap-1 border-b border-line px-5 py-5 pe-14 sm:px-8 sm:pe-16;
   }
 
   .modal-title {
-    @apply text-base font-semibold text-ink;
+    @apply text-lg font-semibold text-ink;
   }
 
   .modal-body {
-    @apply px-5 py-4;
+    @apply px-5 py-6 sm:px-8;
   }
 
   .modal-footer {
-    @apply flex flex-wrap items-center justify-end gap-2 border-t border-line px-5 py-3;
+    @apply flex flex-wrap items-center justify-end gap-2 border-t border-line bg-canvas px-5 py-4 sm:px-8;
+  }
+}
+
+/* Balão do tutorial (driver.js). Fora de @layer porque o CSS da biblioteca não usa camadas. */
+.driver-popover.app-tour {
+  width: min(22rem, calc(100vw - 2rem));
+  max-width: none;
+  padding: 1.25rem;
+  border-radius: 0.75rem;
+  background-color: var(--color-surface);
+  color: var(--color-ink);
+  font-family: var(--font-sans);
+
+  .driver-popover-title {
+    padding-right: 2rem;
+    font-size: 1rem;
+    font-weight: 600;
+  }
+
+  .driver-popover-description,
+  .driver-popover-progress-text {
+    color: var(--color-muted-foreground);
+  }
+
+  .driver-popover-close-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 2.75rem;
+    height: 2.75rem;
+    color: var(--color-muted-foreground);
+  }
+
+  .driver-popover-footer-btn {
+    min-height: 2.75rem;
+    padding: 0 0.875rem;
+    border-color: var(--color-line);
+    border-radius: 0.375rem;
+    color: var(--color-ink);
+    font-size: 0.875rem;
+    font-weight: 500;
+  }
+
+  .driver-popover-next-btn {
+    border-color: var(--color-brand);
+    background-color: var(--color-brand);
+    color: white;
+  }
+
+  .driver-popover-next-btn:hover,
+  .driver-popover-next-btn:focus-visible {
+    background-color: var(--color-brand-strong);
+  }
+
+  .driver-popover-footer {
+    flex-wrap: wrap;
+    row-gap: 0.25rem;
+  }
+
+  /* "Pular tutorial": linha própria abaixo da navegação, discreto como link. */
+  .app-tour-skip {
+    order: 3;
+    flex-basis: 100%;
+    min-height: 2.75rem;
+    padding: 0;
+    border: 0;
+    background: none;
+    color: var(--color-muted-foreground);
+    font-size: 0.8125rem;
+    font-weight: 500;
+    text-align: left;
+    text-decoration: underline;
+    text-underline-offset: 2px;
+    cursor: pointer;
+  }
+
+  .app-tour-skip:hover {
+    color: var(--color-ink);
+  }
+
+  button:focus-visible {
+    outline: 2px solid var(--color-focus);
+    outline-offset: 2px;
   }
 }
 

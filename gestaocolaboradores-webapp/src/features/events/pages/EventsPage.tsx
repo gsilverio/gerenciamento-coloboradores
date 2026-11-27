@@ -1,11 +1,11 @@
 import { useMemo, useState } from 'react'
 import type { ColumnDef } from '@tanstack/react-table'
-import { Plus, Search } from 'lucide-react'
+import { Plus } from 'lucide-react'
 import { Link, useNavigate } from 'react-router-dom'
 import { DataGridColumnHeader } from '../../../components/data-grid/data-grid-column-header'
+import { PageHeader } from '../../../components/ListPage'
 import { PagedDataGrid } from '../../../components/PagedDataGrid'
 import { Button } from '../../../components/ui/button'
-import { Input } from '../../../components/ui/input'
 import { EventFormDialog } from '../components/EventFormDialog'
 import { formatDate } from '../format'
 import { useDebouncedValue } from '../../../hooks/useDebouncedValue'
@@ -57,20 +57,12 @@ export function EventsPage() {
 
   return (
     <div className="flex flex-col gap-4">
-      <header className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h1 className="text-xl font-semibold">Eventos</h1>
-          <p className="text-sm text-muted-foreground">Cadastre o evento e depois gerencie salas, colaboradores e presença.</p>
-        </div>
-        <Button type="button" variant="primary" onClick={() => setFormOpen(true)}>
-          <Plus /> Novo evento
-        </Button>
-      </header>
-
-      <div className="relative w-full sm:w-72">
-        <Search aria-hidden="true" className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
-        <Input aria-label="Buscar evento" placeholder="Buscar evento" className="pl-9" value={search} onChange={(e) => setSearch(e.target.value)} />
-      </div>
+      <PageHeader
+        title="Eventos"
+        description="Cadastre o evento e depois gerencie salas, colaboradores e presença."
+        refreshing={events.status === 'loading'}
+        onRefresh={events.reload}
+      />
 
       <PagedDataGrid
         storageKey="gestao-colaboradores:events-grid-columns"
@@ -85,6 +77,13 @@ export function EventsPage() {
         onPageChange={events.setPage}
         onPageSizeChange={events.setPageSize}
         onReload={events.reload}
+        hideReload
+        actions={
+          <Button data-tour="new-event" type="button" variant="primary" size="md" onClick={() => setFormOpen(true)}>
+            <Plus /> Novo evento
+          </Button>
+        }
+        search={{ value: search, onChange: setSearch, placeholder: 'Buscar evento' }}
         onRowClick={(event) => navigate(`/events/${event.id}`)}
         emptyMessage={search ? 'Nenhum evento encontrado.' : 'Nenhum evento cadastrado. Use "Novo evento".'}
       />

@@ -21,7 +21,7 @@ interface RoleFormDialogProps {
 export function RoleFormDialog({ open, onOpenChange, role, onSaved }: RoleFormDialogProps) {
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-w-lg" aria-describedby={undefined}>
+      <DialogContent aria-describedby={undefined}>
         {open && <RoleForm role={role} onClose={() => onOpenChange(false)} onSaved={onSaved} />}
       </DialogContent>
     </Dialog>

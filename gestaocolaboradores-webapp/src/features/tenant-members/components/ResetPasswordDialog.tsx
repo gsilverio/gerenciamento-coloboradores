@@ -31,7 +31,7 @@ interface ResetPasswordDialogProps {
 export function ResetPasswordDialog({ member, onSubmit, onClose, onSaved }: ResetPasswordDialogProps) {
   return (
     <Dialog open={member !== undefined} onOpenChange={(open) => !open && onClose()}>
-      <DialogContent className="max-w-lg">
+      <DialogContent >
         {member && <ResetPasswordForm key={member.id} member={member} onSubmit={onSubmit} onClose={onClose} onSaved={onSaved} />}
       </DialogContent>
     </Dialog>

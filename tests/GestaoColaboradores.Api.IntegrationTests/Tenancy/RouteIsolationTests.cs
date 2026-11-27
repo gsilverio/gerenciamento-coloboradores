@@ -1,7 +1,5 @@
 using System.Net;
-using System.Net.Http.Headers;
 using System.Net.Http.Json;
-using System.Text;
 using System.Text.Json;
 using GestaoColaboradores.Api.Domain.Collaborators;
 using GestaoColaboradores.Api.Domain.Events;
@@ -34,7 +32,6 @@ public sealed class RouteIsolationTests(ApiFixture fixture)
                 new { fullName = "Pessoa Fictícia", cpf = TestData.NewCpf(), roleId = (Guid?)null, room = (string?)null, notes = (string?)null }),
             ["vincular da base"] = await client.PostAsJsonAsync($"{staffPath}/from-collaborators",
                 new { collaboratorIds = new[] { other.CollaboratorId }, roleId = (Guid?)null }),
-            ["importar"] = await ImportAsync(client, other.EventId),
             ["editar"] = await client.PutAsJsonAsync(memberPath,
                 new { fullName = "Invadido", cpf = other.StaffCpf, roleId = (Guid?)null, room = "Sala X", notes = (string?)null, expectedVersion = other.StaffVersion }),
             ["alocação"] = await client.PutAsJsonAsync($"{memberPath}/allocation", new { allocated = true, expectedVersion = other.StaffVersion }),
@@ -111,14 +108,5 @@ public sealed class RouteIsolationTests(ApiFixture fixture)
             await dbContext.SaveChangesAsync();
         });
         return new OtherTenant(tenantId, evt.Id, role.Id, role.Version, staff.Id, staffCpf, staff.Version, person.Id, personCpf);
-    }
-
-    private static async Task<HttpResponseMessage> ImportAsync(HttpClient client, Guid eventId)
-    {
-        using var form = new MultipartFormDataContent();
-        var file = new ByteArrayContent(Encoding.UTF8.GetBytes($"Nome;CPF\r\nPessoa Importada;{TestData.NewCpf()}\r\n"));
-        file.Headers.ContentType = new MediaTypeHeaderValue("application/octet-stream");
-        form.Add(file, "file", "lista.csv");
-        return await client.PostAsync($"/api/v1/events/{eventId}/staff/import", form);
     }
 }
